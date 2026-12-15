@@ -25,7 +25,7 @@ Alternatively, add this dependency to your project’s `pubspec.yaml` and run `d
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.6.0
+  mimo_flutter_sdk_community: ^0.7.0
 ```
 
 ## Quick start
@@ -69,6 +69,8 @@ From the repository root, run `dart example/chat.dart` or substitute a file belo
 | Live text or full reply | `streamText` / `collect()` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) `--collect` |
 | Two turns (two potentially billable requests) | `startChat` | [conversation.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/conversation.dart) `--cancel` |
 | Describe a local PNG (path required) | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
+| Convert JSON to a Dart object | `generateObject<T>` | [typed_object.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/typed_object.dart) |
+| Run a local function and get an answer (up to two billable requests) | `generateText` | [local_tool.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/local_tool.dart) |
 | Inspect tool calls | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
 | Reasoning | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
 | JSON object | `OpenAIResponseFormat` | [structured_output.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/structured_output.dart) |
@@ -130,9 +132,9 @@ await for (final part in client.streamText('Count from one to five.')) {
 
 For an `OpenAIChatRequest` with history, read nullable `response.text` from `client.chat(request)` or iterate `client.chatStream(request).textDeltas()`. Both select choice index 0 and omit reasoning, tools and usage. With no plain text, `generateText` throws `MimoInvalidResponseException` and the text stream emits nothing. Use raw chunks for tools, or Anthropic Messages for typed content blocks.
 
-### Upgrading from 0.5.0 to 0.6.0
+### Collecting a streamed reply
 
-Set the dependency to `^0.6.0` and run `dart pub get`. If you manage history yourself, keep using `client.chatStream(request)`. It emits raw chunks and saves no turns. For a full reply, use `final reply = await client.chatStream(request).collect();` to consume all choices, tool calls, reasoning and trailing usage in one pass. Check each choice’s `finishReason` since collection can return token-limited output. For live text and a full reply, feed every chunk to `OpenAIChatAccumulator.add` in the same listener and call `finish()` once after normal completion.
+If you manage history yourself, keep using `client.chatStream(request)`. It emits raw chunks and saves no turns. For a full reply, use `final reply = await client.chatStream(request).collect();` to consume all choices, tool calls, reasoning and trailing usage in one pass. Check each choice’s `finishReason` since collection can return token-limited output. For live text and a full reply, feed every chunk to `OpenAIChatAccumulator.add` in the same listener and call `finish()` once after normal completion.
 
 ### Saving and resuming a conversation
 
@@ -152,7 +154,21 @@ Each session holds history in memory and resends retained messages on every turn
 
 For a Stop button, call `await subscription.cancel()` on the subscription returned by `listen` before completion, or use `break` in an `await for` loop. On cancellation or error, discard the preview. History stays unchanged. Finish or cancel before sending again, clearing, restoring or disposing the client.
 
-### Tool arguments
+### Convert JSON to a Dart object
+
+Run `dart example/typed_object.dart`. The call to `client.generateObject<City>(prompt: ..., fromJson: City.fromJson)` enables JSON object mode. If choice 0 is refused, truncated or fails to parse as a single JSON object, the SDK throws `MimoInvalidResponseException` before conversion. The example checks for a nonblank string in `City.fromJson`. Converter errors propagate unchanged, so keep raw data out of exceptions. For manual decoding, see `chat` with `OpenAIResponseFormat.jsonObject()` in `structured_output.dart`.
+
+### Let the model call a local function
+
+Run `dart example/local_tool.dart` on a trusted backend. When the model requests `get_weather`, the callback accepts only a single field, `city`, with the value `Beijing`. It returns the fixed sample `{"celsius":21}` without network access. The SDK sends that result to the model and `generateText` returns the final text. The model can also answer directly.
+
+- **Cost.** `maxSteps` counts model requests and defaults to 5. The example sets it to 2 for the initial request and final reply. Both may be billed. One request can produce multiple calls, with a limit of 32 callbacks per run. If no follow-up request remains or the batch exceeds the remaining callback budget, the SDK throws `MimoToolException` before running that batch.
+- **Execution.** Only functions you explicitly register as `MimoTool` instances for this run can execute. Before running callbacks in order, the SDK checks the entire batch structurally for function calls, unique IDs, registered names and JSON object arguments. Your application must enforce the full JSON schema, user permissions and timeouts. Callback or result encoding failures raise `MimoToolException` and stop later calls. Side effects cannot be rolled back, including those of a failing callback.
+- **Privacy.** Return only text or JSON-encodable values you can share with MiMo. The SDK sends the assistant’s `tool_calls` back with any accompanying `reasoning_content`, followed by tool results matched by call ID. Preserve these fields when managing history manually. Never log reasoning, arguments, results or raw exceptions. Both new examples use `runExample` to skip missing or blank keys, report sanitized failures and dispose the client in `finally`.
+
+### Inspect tool arguments manually
+
+Run `dart example/tools.dart` to inspect calls or add `--stream` to assemble argument fragments. Neither mode executes functions.
 
 Use `call.function.parseArguments()` on a complete call. It accepts `{}` and throws `FormatException` for invalid JSON or a non-object. The legacy `parsedArguments` returns an empty map on failure. Validate the tool name, schema and user permissions before executing anything.
 
