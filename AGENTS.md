@@ -9,3 +9,5 @@ Use one isolated worktree per issue from origin/main. Follow the PR template, in
 Pure Dart 3, no Flutter required. Use stable Dart on PATH. Run dart pub get, dart test, dart analyze, dart tool/check_imports.dart and dart pub publish --dry-run for release checks. Live tests must be opt-in and use environment configuration. Never log keys or commit credentials.
 
 Keep public exports in lib/mimo_flutter_sdk_community.dart. The client delegates to protocol services. Keep wire types under models, SSE under transport and exception mapping under errors. Preserve string model IDs. Keep README.md, README_ZH.md and example in sync.
+
+For the post-0.4.0 maintenance of #27 and the ASR investigation, the same orchestration grants apply through reviewed merge only. No tag or package release.
