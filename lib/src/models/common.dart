@@ -18,7 +18,8 @@ enum MimoModel {
   mimoV26Pro('mimo-v2.6-pro'),
   mimoV26Flash('mimo-v2.6-flash'),
   mimoV25Tts('mimo-v2.5-tts'),
-  mimoV26ProUltraSpeed('mimo-v2.6-pro-ultraspeed');
+  mimoV26ProUltraSpeed('mimo-v2.6-pro-ultraspeed'),
+  mimoV25Asr('mimo-v2.5-asr');
 
   const MimoModel(this.id);
   final String id;
@@ -72,3 +73,15 @@ enum FinishReason {
     return null;
   }
 }
+
+/// Encoded audio accepted by speech recognition.
+enum AsrAudioFormat {
+  wav('audio/wav'),
+  mp3('audio/mpeg');
+
+  const AsrAudioFormat(this.mimeType);
+  final String mimeType;
+}
+
+/// Optional language hint for speech recognition.
+enum AsrLanguage { auto, zh, en }

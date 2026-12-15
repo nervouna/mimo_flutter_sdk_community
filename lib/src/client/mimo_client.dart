@@ -58,10 +58,26 @@ class MimoClient {
     return _openaiService.chatStream(request);
   }
 
-  /// Text-to-speech: returns audio bytes.
+  /// Transcribes WAV or MP3 bytes up to 10 MiB after base64 encoding.
+  Future<String> transcribe({
+    required List<int> audio,
+    AsrAudioFormat format = AsrAudioFormat.wav,
+    AsrLanguage? language,
+  }) {
+    return _openaiService.transcribe(
+      audio: audio,
+      format: format,
+      language: language,
+    );
+  }
+
+  /// Synthesizes [input] with optional style [instructions].
+  /// A nonblank [voiceId] takes precedence over [voice].
   Future<List<int>> tts({
     required String input,
     MimoModel model = MimoModel.mimoV25Tts,
+    String? voiceId,
+    String? instructions,
     TtsVoice voice = TtsVoice.mimoDefault,
     TtsAudioFormat format = TtsAudioFormat.wav,
   }) {
@@ -69,6 +85,8 @@ class MimoClient {
       model: model.id,
       input: input,
       voice: voice.value,
+      voiceId: voiceId,
+      instructions: instructions,
       format: format.value,
     );
   }
