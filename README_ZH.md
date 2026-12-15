@@ -21,12 +21,7 @@
 dart pub add mimo_flutter_sdk_community
 ```
 
-Flutter 项目使用 `flutter pub add mimo_flutter_sdk_community`。如需手动指定版本范围，将以下内容加入 `pubspec.yaml`，再运行 `dart pub get` 或 `flutter pub get`。
-
-```yaml
-dependencies:
-  mimo_flutter_sdk_community: ^0.4.0
-```
+以下文本助手已合入 `main`，0.4.0 尚不支持。新版发布前，请在 `main` 源码目录运行 `dart pub get`，再运行仓库示例或在该目录保存下方代码。Flutter 应用可直接访问自己的后端，无需安装此包。
 
 ## 快速上手
 
@@ -40,25 +35,43 @@ import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 Future<void> main() async {
   final key = Platform.environment['MIMO_API_KEY']?.trim();
   if (key == null || key.isEmpty) {
-    throw StateError('Set MIMO_API_KEY before running this example.');
+    stdout.writeln('SKIP: MIMO_API_KEY is missing.');
+    return;
   }
 
-  final client = MimoClient(config: MimoClientConfig(apiKey: key));
+  final client = MimoClient.withApiKey(key);
   try {
-    final response = await client.chat(OpenAIChatRequest(
-      model: MimoModel.mimoV26Flash.id,
-      messages: [OpenAIMessage.user('请用一句话打个招呼。')],
-    ));
-    for (final choice in response.choices) {
-      stdout.writeln(choice.message.content);
-    }
+    stdout.writeln(await client.generateText('Say hello in two words.'));
+  } catch (_) {
+    stderr.writeln('MiMo request failed.');
+    exitCode = 1;
   } finally {
     client.dispose();
   }
 }
 ```
 
-可运行示例 · [对话与流式输出](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) · [Responses](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) · [语音合成与识别](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart)
+`generateText` 通过 OpenAI 对话接口默认使用 `mimo-v2.6-flash`。传入 `model: MimoModel.mimoV26Pro.id` 或其他非空白字符串 ID 即可切换。两个文本助手都接受 `system`、`temperature` 和 `maxCompletionTokens`。提示词或模型 ID 为空白时在本地报错。
+
+## 按任务选择接口
+
+在仓库根目录运行 `dart example/chat.dart`，或换成下表中的文件。密钥缺失或为空白时会正常跳过。除特别说明外，设置密钥后每次运行可能产生一次请求费用。请仅使用可向 MiMo 分享的输入。
+
+| 任务 | 接口 | 示例和可选参数 |
+|---|---|---|
+| 单次提问 | `generateText` | [mimo_flutter_sdk_community_example.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) |
+| 对话历史与用量 | `chat` | [chat.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/chat.dart) |
+| 逐段输出 | `streamText` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) |
+| 描述本地 PNG（必须指定路径） | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
+| 检查工具调用 | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
+| 推理 | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
+| JSON 对象 | `OpenAIResponseFormat` | [structured_output.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/structured_output.dart) |
+| Anthropic 内容块 | `messages` / `messagesStream` | [anthropic.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/anthropic.dart) `--stream` / `--thinking` / `--tools` |
+| 联网搜索 | `OpenAITool.webSearch()` | [search.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/search.dart) |
+| 合成 WAV，可选识别 | `tts` / `transcribe` | [speech.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart) `--save` / `--transcribe` |
+| Responses 事件 | `responses` / `responsesStream` | [responses.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) `--stream` |
+
+视觉示例仅上传指定的 PNG。如需主动分享远程图片，可使用 `OpenAIMessageContent.imageUrl(url)`。搜索会启用服务端联网。语音数据默认只保留在内存中，`--save` 会覆盖 `output.wav`。`--transcribe` 会将 WAV 发回服务端，产生第二次可能计费的请求。
 
 ## 功能特性
 
@@ -97,150 +110,25 @@ Future<void> main() async {
 
 `ResponsesRequest` 的 `input` 接受字符串或由 JSON 对象组成的输入列表。可通过 `instructions` 指定要求，通过 `tools` 和 `toolChoice` 设置工具调用，或通过 `text` 配置结构化输出。需要对话历史时，请将历史内容放入输入列表。SDK 不支持 `previous_response_id` 和 `background`。
 
-应用中可选择以下一种调用方式。运行 `dart example/responses.dart` 时，[后端示例](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) 会发送两次请求，可能分别计费。缺少 `MIMO_API_KEY` 时会跳过。
+`client.responses(request)` 返回的 `result.outputText` 仅拼接 `output_text` 文本块。函数调用见 `result.output`。使用 `client.responsesStream(request)` 时，转发 `response.output_text.delta` 事件的 `event.delta`。请勿公开 `event.raw`。
+
+### 文本与流式输出
+
+如需实时输出，将快速上手中的 `generateText` 调用替换为以下循环。
 
 ```dart
-final request = ResponsesRequest(
-  model: MimoModel.mimoV26Flash.id,
-  input: 'Say hello in two words.',
-  reasoningEffort: 'none',
-  maxOutputTokens: 32,
-);
-final result = await client.responses(request);
-stdout.writeln(result.outputText);
-
-await for (final event in client.responsesStream(request)) {
-  final delta = event.delta;
-  if (event.type == 'response.output_text.delta' && delta != null) {
-    stdout.write(delta);
-  }
+await for (final part in client.streamText('Count from one to five.')) {
+  stdout.write(part);
 }
 ```
 
-`result.outputText` 仅拼接 `output_text` 文本块。请通过 `result.output` 读取函数调用。原始 JSON 保留了用量等额外字段，流式事件的原始数据可通过 `event.raw` 读取。
+如需携带历史消息，可构造 `OpenAIChatRequest`，从 `client.chat(request)` 读取可空的 `response.text`，或遍历 `client.chatStream(request).textDeltas()`。两者只取索引 0 的文本，跳过推理、工具和用量信息。没有纯文本时，`generateText` 抛出 `MimoInvalidResponseException`，文本流不输出片段。工具调用请读取原始分块，需要类型化内容块时可选 Anthropic Messages。
 
-### OpenAI 接口
+### 工具参数
 
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [
-    OpenAIMessage.system('你是一个 Flutter 工程师。'),
-    OpenAIMessage.user('什么是 Flutter？'),
-  ],
-  temperature: 0.7,
-  maxCompletionTokens: 1024,
-));
-```
+对完整调用使用 `call.function.parseArguments()`。它接受 `{}`，遇到无效 JSON 或非对象时抛出 `FormatException`。旧版 `parsedArguments` 在失败时返回空映射。执行前请校验工具名、参数结构和用户权限。
 
-### Anthropic 接口
-
-```dart
-final response = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 1024,
-  system: '你是一个 Flutter 工程师。',
-  messages: [
-    AnthropicMessage.user('什么是 Flutter？'),
-  ],
-));
-```
-
-### 流式输出
-
-```dart
-// OpenAI
-await for (final chunk in client.chatStream(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('写一首关于 Dart 的诗')],
-))) {
-  if (chunk.choices.isEmpty) continue;
-  final delta = chunk.choices.first.delta;
-  if (delta.content != null) stdout.write(delta.content);
-}
-
-// Anthropic
-await for (final event in client.messagesStream(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 256,
-  messages: [AnthropicMessage.user('写一首关于 Dart 的诗')],
-))) {
-  if (event is AnthropicContentBlockDeltaEvent) {
-    final delta = event.delta;
-    if (delta is AnthropicTextDelta) stdout.write(delta.text);
-  }
-}
-```
-
-### 工具调用
-
-```dart
-final tools = [
-  OpenAITool.function(
-    name: 'get_weather',
-    description: '获取指定城市的当前天气',
-    parameters: {
-      'type': 'object',
-      'properties': {
-        'city': {'type': 'string', 'description': '城市名称'},
-      },
-      'required': ['city'],
-    },
-  ),
-];
-
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('北京今天天气怎么样？')],
-  tools: tools,
-));
-
-final choice = response.choices.first;
-if (choice.message.toolCalls != null) {
-  for (final call in choice.message.toolCalls!) {
-    print('调用: ${call.function.name}(${call.function.arguments})');
-  }
-}
-```
-
-### 图片理解
-
-使用 Base64 输入时，请导入 `dart:convert`。
-
-```dart
-// 图片 URL
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Flash.id,
-  messages: [
-    OpenAIMessage.userContent([
-      OpenAIMessageContent.text('描述这张图片'),
-      OpenAIMessageContent.imageUrl('https://example.com/photo.jpg'),
-    ]),
-  ],
-));
-
-// Base64 图片
-final base64Data = base64Encode(await File('photo.png').readAsBytes());
-final imageResponse = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Flash.id,
-  messages: [
-    OpenAIMessage.userContent([
-      OpenAIMessageContent.text('描述这张图片'),
-      OpenAIMessageContent.imageBase64(base64Data, 'image/png'),
-    ]),
-  ],
-));
-```
-
-### 联网搜索
-
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('今天有什么新闻？')],
-  tools: [OpenAITool.webSearch()],
-));
-```
+流中的 `toolCalls` 也可能只包含部分 JSON。为每个候选项单独创建 `OpenAIToolCallAccumulator`，按到达顺序将 `choice.delta.toolCallDeltas` 中的片段传给 `add`，按工具索引归组。候选项结束后先调用 `finish()`，再解析参数。遇到冲突或缺失字段时应拒绝执行（`StateError`）。
 
 ### 语音合成 (TTS)
 
@@ -269,68 +157,49 @@ final transcript = await client.transcribe(
   format: AsrAudioFormat.wav,
   language: AsrLanguage.zh,
 );
-stdout.writeln(transcript);
+stdout.writeln(transcript.length);
 ```
 
 根据文件格式选择 `AsrAudioFormat.wav`（默认）或 `AsrAudioFormat.mp3`。音频经 Base64 编码后不得超过 10 MiB。`language` 可省略，也可选择 `AsrLanguage.auto`（自动识别）、`AsrLanguage.zh`（中文）或 `AsrLanguage.en`（英文）。
 
-在后端设置 `MIMO_API_KEY` 后，运行 `dart example/speech.dart` 即可体验合成与转写。缺少密钥时会跳过示例。两次调用均可能收费。文本和音频会发送至 MiMo，请只上传已获授权分享的录音，避免将私密转写结果记入日志。
+TTS 的非空白 `modelId` 优先于 `model` 枚举。运行 `dart example/speech.dart --transcribe` 可体验两次调用。仅上传已获授权的录音，勿记录私密转写内容。
 
-### 思考模式
+### Flutter 集成
+
+**Flutter → 需要身份验证的自有后端 → MiMo**。通过 HTTPS 发送提示词。在后端检查用户额度、输入大小和允许使用的模型，仅向界面转发文本片段。连接断开时取消上游订阅。服务端可复用客户端，关闭服务时调用 `dispose()`。[Flutter 教程](https://github.com/nervouna/mimo_flutter_sdk_community/issues/42) 仍在计划中。
+
+### 本地测试
+
+用 `dart pub add dev:http` 添加开发依赖。以下独立后端示例使用固定响应，无需真实密钥或网络。
 
 ```dart
-// OpenAI
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('25 * 47 等于多少？')],
-  thinking: OpenAIThinkingConfig.enabled(),
-));
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 
-final message = response.choices.first.message;
-if (message.reasoningContent != null) {
-  print('思考过程: ${message.reasoningContent}');
+Future<void> main() async {
+  final client = MimoClient(
+    config: const MimoClientConfig(apiKey: 'offline'),
+    httpClient: MockClient((_) async => http.Response(
+      '{"id":"test","object":"chat.completion","created":0,"model":"mock",'
+      '"choices":[{"index":0,"message":{"role":"assistant","content":"Hi"}}]}',
+      200,
+    )),
+  );
+  try {
+    final reply = await client.generateText('Hello');
+    if (reply != 'Hi') throw StateError('Unexpected reply');
+  } finally {
+    client.dispose();
+  }
 }
-print('回答: ${message.content}');
-
-// Anthropic
-final anthropicResponse = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 2048,
-  messages: [AnthropicMessage.user('25 * 47 等于多少？')],
-  thinking: AnthropicThinkingConfig.enabled(budgetTokens: 1024),
-));
-```
-
-### 结构化输出
-
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [
-    OpenAIMessage.user(
-      '列出 3 种编程语言，返回 JSON：'
-      '{"languages": [{"name": "...", "year": 1990}]}',
-    ),
-  ],
-  responseFormat: OpenAIResponseFormat.jsonObject(),
-));
 ```
 
 ## 配置
 
-```dart
-final client = MimoClient(
-  config: MimoClientConfig(
-    apiKey: Platform.environment['MIMO_API_KEY']!,
-    baseUrl: 'https://api.xiaomimimo.com',  // 默认值
-    defaultFormat: MimoApiFormat.openai,      // 默认值
-    connectTimeout: Duration(seconds: 30),
-    maxRetries: 0,
-    receiveTimeout: Duration(seconds: 120),   // 默认值
-    headers: {'X-Custom': 'value'},           // 可选
-  ),
-);
-```
+通过 `MimoClient(config: config)` 传入 `MimoClientConfig` 可设置 `baseUrl`、`headers` 和超时。用 `MimoClient(config: config, httpClient: transport)` 注入 HTTP 客户端。默认情况下 `dispose()` 会关闭传输客户端。调用方法决定实际请求模式，流式使用 `chatStream` 或 `messagesStream`，单次返回使用 `chat` 或 `messages`。
+
+[迁移计划 #62](https://github.com/nervouna/mimo_flutter_sdk_community/issues/62) 将弃用 `MimoClientConfig.httpClient`、`OpenAIChatRequest.stream` 和 `AnthropicMessagesRequest.stream`，计划在 v1.0.0 移除。#62 合入后，借用共享传输客户端时可向 `MimoClient` 传入 `closeHttpClient: false`，由所有者负责关闭。
 
 ### 从 0.3.0 升级
 
@@ -340,27 +209,16 @@ final client = MimoClient(
 - 取消 SSE 订阅或用 `break` 退出 `await for` 循环即可停止读取底层数据流。
 - `maxRetries` 默认为零。启用后，仅在尚未交付输出且收到 HTTP 429、502、503 或 504 时重试。网络故障或已开始输出的流不会自动重放。重复请求可能再次计费。
 
-## 错误处理
+符合条件的重试会遵循 `Retry-After` 秒数或 HTTP 日期，最多等待 60 秒。超过上限时直接抛出带有 `retryAfter` 的异常。缺失或无效时采用从 100 毫秒到 1600 毫秒的指数退避。`isRetryable` 仅表示 HTTP 状态码符合重试条件。
 
-所有 API 错误均为 `MimoException` 的子类，按 HTTP 状态码分类：
+## 诊断与排错
 
-```dart
-try {
-  final response = await client.chat(request);
-} on MimoAuthenticationException catch (e) {
-  // 401 — API key 无效
-} on MimoRateLimitException catch (e) {
-  // 429 — 触发限流，e.retryAfter 包含建议重试间隔
-} on MimoApiException catch (e) {
-  // 400/403 — 请求参数有误
-} on MimoServerException catch (e) {
-  // 5xx — 服务端异常
-} on MimoNetworkException catch (e) {
-  // 网络不通
-} on MimoException catch (e) {
-  // 其他未预期的错误
-}
-```
+设置 `MimoClientConfig.onDiagnostic` 可观察请求尝试、状态、重试和超时事件。可记录 `kind`、固定的 `route`、从 1 开始的 `attempt` 以及适用的 `statusCode`、`phase` 或 `delay`。勿记录原始异常、请求头、正文、音频或转写内容。`MimoException` 的可空字段 `requestId` 和 `errorCode` 可用于私下排查，脱敏错误可能省略部分信息。
+
+- **401**（`MimoAuthenticationException`）检查服务端密钥。**400/403**（`MimoApiException`）检查请求参数与模型权限。
+- **429**（`MimoRateLimitException`）降低并发并遵循 `retryAfter`。**5xx**（`MimoServerException`）重试前确认服务可用。
+- **超时** 根据 `MimoNetworkException.phase` 的 `headers` 或 `body` 调整对应超时设置。
+- **缺少文本** 检查候选项是否包含工具调用。遇到 `MimoInvalidResponseException` 应视结果为不可用，避免重放已输出的内容。
 
 ## 可选的在线验证
 
