@@ -10,6 +10,7 @@ import '../models/openai/openai_chunk.dart';
 import '../models/openai/openai_request.dart';
 import '../models/openai/openai_response.dart';
 import '../services/anthropic_service.dart';
+import '../services/mimo_http.dart';
 import '../services/openai_service.dart';
 import 'client_config.dart';
 
@@ -36,12 +37,12 @@ import 'client_config.dart';
 class MimoClient {
   MimoClient({required MimoClientConfig config, http.Client? httpClient})
       : _config = config,
-        _openaiService = OpenAIService(config: config, client: httpClient),
-        _anthropicService = AnthropicService(config: config, client: httpClient);
+        _http = MimoHttp(config: config, client: httpClient);
 
   final MimoClientConfig _config;
-  final OpenAIService _openaiService;
-  final AnthropicService _anthropicService;
+  final MimoHttp _http;
+  late final _openaiService = OpenAIService.withHttp(_http);
+  late final _anthropicService = AnthropicService.withHttp(_http);
 
   /// The client configuration.
   MimoClientConfig get config => _config;
@@ -107,7 +108,6 @@ class MimoClient {
 
   /// Close the underlying HTTP client.
   void dispose() {
-    _openaiService.dispose();
-    _anthropicService.dispose();
+    _http.dispose();
   }
 }
