@@ -53,8 +53,8 @@ void main() {
         receiveTimeout: const Duration(milliseconds: 50),
         maxRetries: retries,
         onDiagnostic: callback ?? events.add,
-        httpClient: MockClient.streaming((_, __) => send(++attempts)),
       ),
+      client: MockClient.streaming((_, __) => send(++attempts)),
     );
     addTearDown(client.dispose);
     return client;
@@ -241,7 +241,7 @@ void main() {
     await expectLater(
         client.post('/v1/chat/completions', _input, redactErrors: true),
         throwsA(isA<MimoRateLimitException>()
-            .having((e) => e.message, 'message', 'Transcription failed.')
+            .having((e) => e.message, 'message', 'Speech request failed.')
             .having((e) => e.errorCode, 'code', isNull)
             .having((e) => e.details, 'details', isNull)
             .having((e) => e.retryAfter, 'hint', const Duration(seconds: 3))));

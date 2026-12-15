@@ -35,10 +35,12 @@ void main() {
       return http.StreamedResponse(bytes, status);
     });
     final sdk = MimoClient(
-        config: MimoClientConfig(
-            apiKey: 'test',
-            httpClient: transport,
-            receiveTimeout: const Duration(milliseconds: 100)));
+      config: const MimoClientConfig(
+        apiKey: 'test',
+        receiveTimeout: Duration(milliseconds: 100),
+      ),
+      httpClient: transport,
+    );
     addTearDown(sdk.dispose);
     return sdk;
   }

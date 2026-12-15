@@ -1,24 +1,17 @@
-import 'dart:convert';
-
 import '../errors/mimo_exception.dart';
 import '../models/openai/responses.dart';
-import '../transport/sse_parser.dart';
+import 'decoding.dart';
 import 'mimo_http.dart';
 
 class ResponsesService {
   ResponsesService(this._http);
   final MimoHttp _http;
   static const _path = '/v1/responses';
-  static const _malformed =
-      MimoInvalidResponseException('Invalid Responses API payload.');
 
-  Map<String, dynamic> _decode(String data, {String? eventType}) {
-    final json = jsonDecode(data);
-    if (json is! Map<String, dynamic>) throw _malformed;
-    const failures = {'response.failed', 'response.error', 'error'};
+  static void _checkFailure(Map<String, dynamic> json, {String? eventType}) {
+    const failures = {'response.failed', 'response.error'};
     final nested = json['response'];
-    if (json['error'] != null ||
-        json['status'] == 'failed' ||
+    if (json['status'] == 'failed' ||
         failures.contains(eventType) ||
         failures.contains(json['type']) ||
         (nested is Map<String, dynamic> &&
@@ -26,27 +19,50 @@ class ResponsesService {
       throw MimoApiException('Responses API request failed.',
           statusCode: 200, details: json);
     }
-    return json;
+  }
+
+  // The model retains unknown output items and parts. Each still needs a type.
+  static void _checkOutput(ResponsesResult result) {
+    for (final item in result.output) {
+      if (item['type'] is! String) throw invalidResponse;
+      if (item['type'] == 'message') {
+        for (final part in item['content'] as List) {
+          if (part['type'] is! String) throw invalidResponse;
+        }
+      }
+    }
   }
 
   Future<ResponsesResult> responses(ResponsesRequest request) async {
     final reply =
         await _http.post(_path, {...request.toJson(), 'stream': false});
-    try {
-      return ResponsesResult.fromJson(_decode(utf8.decode(reply.bodyBytes)));
-    } on FormatException {
-      throw _malformed;
-    }
+    return decodeReply(reply.bodyBytes, (json) {
+      _checkFailure(json);
+      final result = ResponsesResult.fromJson(json);
+      _checkOutput(result);
+      return result;
+    });
   }
 
   Stream<ResponsesEvent> responsesStream(ResponsesRequest request) {
     final bytes = _http.stream(_path, {...request.toJson(), 'stream': true});
-    return SseParser.parse(bytes)
-        .takeWhile((event) => !event.isDone)
-        .map((event) => ResponsesEvent.fromJson(
-            _decode(event.data, eventType: event.eventType),
-            eventType: event.eventType))
-        .handleError((Object error) => throw _malformed,
-            test: (error) => error is FormatException);
+    return decodeEvents(bytes, (json, eventType) {
+      _checkFailure(json, eventType: eventType);
+      final event = ResponsesEvent.fromJson(json, eventType: eventType);
+      const lifecycle = {
+        'response.created',
+        'response.queued',
+        'response.in_progress',
+        'response.completed',
+        'response.incomplete',
+      };
+      final response = event.response;
+      if (response != null) {
+        _checkOutput(response);
+      } else if (lifecycle.contains(event.type)) {
+        throw invalidResponse;
+      }
+      return event;
+    });
   }
 }

@@ -9,7 +9,7 @@ import '../models/common.dart';
 import '../models/openai/openai_chunk.dart';
 import '../models/openai/openai_request.dart';
 import '../models/openai/openai_response.dart';
-import '../transport/sse_parser.dart';
+import 'decoding.dart';
 import 'mimo_http.dart';
 
 /// Service for the OpenAI-compatible chat completions endpoint.
@@ -21,15 +21,33 @@ class OpenAIService {
   final MimoHttp _http;
   static const _path = '/v1/chat/completions';
 
+  static List<dynamic> _choices(Map<String, dynamic> json) {
+    final choices = json['choices'];
+    if (choices is! List) {
+      throw const MimoInvalidResponseException(
+          'Cannot read text or tool output from the chat response because '
+          'the choices list is missing or invalid.');
+    }
+    return choices;
+  }
+
   /// Non-streaming chat completion.
   Future<OpenAIChatResponse> chat(OpenAIChatRequest request) async {
     final body = request.toJson();
     body['stream'] = false;
 
     final response = await _http.post(_path, body);
-    final json =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    return OpenAIChatResponse.fromJson(json);
+    return decodeReply(response.bodyBytes, (json) {
+      // The model silently treats other content types as null.
+      for (final choice in _choices(json)) {
+        if (choice case {'message': {'content': final content}}) {
+          if (content != null && content is! String && content is! List) {
+            throw invalidResponse;
+          }
+        }
+      }
+      return OpenAIChatResponse.fromJson(json);
+    });
   }
 
   /// Streaming chat completion.
@@ -38,8 +56,10 @@ class OpenAIService {
     body['stream'] = true;
 
     final bytes = _http.stream(_path, body);
-    return OpenAISseParser.parse(bytes)
-        .map((json) => OpenAIChunk.fromJson(json));
+    return decodeEvents(bytes, (json, _) {
+      _choices(json);
+      return OpenAIChunk.fromJson(json);
+    });
   }
 
   /// Transcribes a single audio recording with MiMo ASR.
@@ -72,16 +92,13 @@ class OpenAIService {
       if (language != null) 'asr_options': {'language': language.name},
     };
     final response = await _http.post(_path, body, redactErrors: true);
-    try {
-      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+    return decodeReply(response.bodyBytes, (payload) {
       if (payload
           case {'choices': [{'message': {'content': String text}}, ...]}) {
         return text;
       }
-      throw const MimoException('Missing transcription text.');
-    } on FormatException {
-      throw const MimoException('Invalid transcription response.');
-    }
+      throw invalidResponse;
+    }, redact: true);
   }
 
   /// Text-to-speech: returns audio bytes (wav/pcm16).
@@ -108,9 +125,8 @@ class OpenAIService {
       'audio': {'format': format, 'voice': voiceId ?? voice},
     };
 
-    final response = await _http.post(_path, body);
-    try {
-      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+    final response = await _http.post(_path, body, redactErrors: true);
+    return decodeReply(response.bodyBytes, (payload) {
       if (payload
           case {
             'choices': [{'message': {'audio': {'data': String data}}}, ...]
@@ -118,10 +134,8 @@ class OpenAIService {
         final bytes = base64Decode(data);
         if (bytes.isNotEmpty) return bytes;
       }
-      throw const MimoException('Missing or empty speech audio.');
-    } on FormatException {
-      throw const MimoException('Invalid speech response.');
-    }
+      throw invalidResponse;
+    }, redact: true);
   }
 
   void dispose() {

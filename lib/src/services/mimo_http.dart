@@ -11,14 +11,24 @@ import '../models/common.dart';
 
 /// Shared lifecycle for JSON requests and incremental SSE responses.
 class MimoHttp {
-  factory MimoHttp({required MimoClientConfig config, http.Client? client}) {
+  factory MimoHttp({
+    required MimoClientConfig config,
+    http.Client? client,
+    bool closeHttpClient = true,
+  }) {
     if (config.maxRetries < 0) {
       throw ArgumentError.value(config.maxRetries, 'maxRetries');
     }
-    return MimoHttp._(config, client ?? config.httpClient ?? http.Client());
+    final injected = client ?? config.httpClient;
+    return MimoHttp._(
+      config,
+      injected ?? http.Client(),
+      injected == null || closeHttpClient,
+    );
   }
 
-  MimoHttp._(this._config, this._client);
+  MimoHttp._(this._config, this._client, this._closeHttpClient);
+  final bool _closeHttpClient;
   final MimoClientConfig _config;
   final http.Client _client;
   final _pendingRetries = <void Function()>{};
@@ -120,7 +130,7 @@ class MimoHttp {
         error = MimoNetworkException('Request timed out.', phase: phase);
       } else if (error is http.ClientException) {
         error = redactErrors
-            ? const MimoNetworkException('Transcription request failed.')
+            ? const MimoNetworkException('Speech request failed.')
             : ErrorMapper.fromClientException(error);
       }
       output.addError(error, stack);
@@ -179,7 +189,7 @@ class MimoHttp {
                   if (status != 200) {
                     final failure = http.Response.bytes(
                         redactErrors
-                            ? utf8.encode('Transcription failed.')
+                            ? utf8.encode('Speech request failed.')
                             : errorBytes,
                         response.statusCode,
                         headers: response.headers);
@@ -212,6 +222,6 @@ class MimoHttp {
     for (final cancel in _pendingRetries.toList()) {
       cancel();
     }
-    _client.close();
+    if (_closeHttpClient) _client.close();
   }
 }

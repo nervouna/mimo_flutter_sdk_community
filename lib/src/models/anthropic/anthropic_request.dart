@@ -14,6 +14,7 @@ class AnthropicMessagesRequest {
     this.tools,
     this.toolChoice,
     this.thinking,
+    @Deprecated('Use MimoClient.messages or MimoClient.messagesStream instead.')
     this.stream = false,
     this.stopSequences,
   });
@@ -30,7 +31,12 @@ class AnthropicMessagesRequest {
   final List<AnthropicTool>? tools;
   final AnthropicToolChoice? toolChoice;
   final AnthropicThinkingConfig? thinking;
+
+  /// Preserved by [toJson]. The SDK sets the outgoing flag to false for
+  /// `messages` and true for `messagesStream`, regardless of this value.
+  @Deprecated('Use MimoClient.messages or MimoClient.messagesStream instead.')
   final bool stream;
+
   final List<String>? stopSequences;
 
   Map<String, dynamic> toJson() {
