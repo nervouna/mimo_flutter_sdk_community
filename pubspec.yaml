@@ -3,7 +3,7 @@ description: >-
   Pure Dart client for the Xiaomi MIMO large language model API.
   Supports OpenAI-compatible and Anthropic-compatible endpoints,
   streaming, tool use, multimodal inputs, TTS, and thinking mode.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/nervouna/mimo_flutter_sdk_community
 
 topics:
