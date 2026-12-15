@@ -130,7 +130,7 @@ class MimoHttp {
         error = MimoNetworkException('Request timed out.', phase: phase);
       } else if (error is http.ClientException) {
         error = redactErrors
-            ? const MimoNetworkException('Transcription request failed.')
+            ? const MimoNetworkException('Speech request failed.')
             : ErrorMapper.fromClientException(error);
       }
       output.addError(error, stack);
@@ -189,7 +189,7 @@ class MimoHttp {
                   if (status != 200) {
                     final failure = http.Response.bytes(
                         redactErrors
-                            ? utf8.encode('Transcription failed.')
+                            ? utf8.encode('Speech request failed.')
                             : errorBytes,
                         response.statusCode,
                         headers: response.headers);
