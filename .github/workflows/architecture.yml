@@ -54,8 +54,19 @@ jobs:
             exit "$status"
           fi
       - run: dart test --coverage=coverage
-      - run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
-      - run: test -s coverage/lcov.info
+      - run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib --base-directory=.
+      - name: Require repository-relative coverage paths under lib/
+        run: |
+          test -s coverage/lcov.info
+          awk -F/ '
+            /^SF:/ {
+              sources++
+              if ($1 != "SF:lib" || NF < 2 || /\\/) invalid = 1
+              for (i = 2; i <= NF; i++)
+                if ($i == "" || $i == "." || $i == "..") invalid = 1
+            }
+            END { exit (sources == 0 || invalid) }
+          ' coverage/lcov.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dart-lcov

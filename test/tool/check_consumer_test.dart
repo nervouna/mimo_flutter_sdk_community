@@ -44,6 +44,5 @@ void main() {
     expect(failure.exitCode, isNonZero);
     expect(failure.stdout, isEmpty);
     expect(failure.stderr, 'Consumer check failed during offline fixtures.\n');
-  }, skip: Platform.version.startsWith('3.0.'),
-      timeout: const Timeout(Duration(minutes: 2)));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
