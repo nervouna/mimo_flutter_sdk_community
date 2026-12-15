@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="210" viewBox="0 0 1200 210">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3">
+      <stop stop-color="#101c3b"/>
+      <stop offset=".51" stop-color="#101630"/>
+      <stop offset="1" stop-color="#201b47"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#177bb0" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#177bb0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pulse" gradientUnits="userSpaceOnUse" x1="204" x2="981">
+      <stop stop-color="#57e9cc"/>
+      <stop offset=".28" stop-color="#57f5ec"/>
+      <stop offset=".67" stop-color="#4fceff"/>
+      <stop offset="1" stop-color="#81aeff"/>
+    </linearGradient>
+    <linearGradient id="brackets" x2="0" y2="1">
+      <stop stop-color="#acfff1"/>
+      <stop offset="1" stop-color="#27d8c7"/>
+    </linearGradient>
+    <linearGradient id="bubble" x2=".8" y2="1">
+      <stop stop-color="#a5eeff"/>
+      <stop offset="1" stop-color="#59b6ff"/>
+    </linearGradient>
+    <pattern id="dust" width="22" height="22" x="7" y="6" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#8caedf" opacity=".22"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="210" rx="18" fill="url(#sky)"/>
+  <ellipse cx="574" cy="105" rx="565" ry="105" fill="url(#haze)"/>
+  <rect x="18" y="16" width="1164" height="178" fill="url(#dust)"/>
+
+  <!-- The two constellations share the waveform's horizontal axis. -->
+  <g fill="none" stroke="#7c98d5" stroke-width="1.4" opacity=".48">
+    <path d="M39 105H5M43 48l39-18 47 11M140 178l47-15 28 12"/>
+    <path d="M979 105h24M1147 105h53M1104 169l44-12 19-24"/>
+  </g>
+  <g fill="#94baf4">
+    <circle cx="43" cy="48" r="2.7"/>
+    <circle cx="82" cy="30" r="3.4"/>
+    <circle cx="140" cy="178" r="2.8"/>
+    <circle cx="215" cy="175" r="2.4"/>
+    <circle cx="1104" cy="169" r="3"/>
+    <circle cx="1167" cy="133" r="3.3"/>
+  </g>
+
+  <!-- Code brackets -->
+  <g fill="none" stroke="url(#brackets)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M92 66L52 105 92 144M136 66l40 39-40 39"/>
+  </g>
+  <g fill="#8df5e5">
+    <circle cx="99" cy="105" r="4"/>
+    <circle cx="114" cy="105" r="4"/>
+    <circle cx="129" cy="105" r="4"/>
+  </g>
+
+  <!-- Audio amplitude -->
+  <path fill="none" stroke="url(#pulse)" stroke-width="7" stroke-linecap="round" d="
+    M205 104v2 M216 102v6 M227 98v14 M238 93v24 M249 89v32
+    M260 95v20 M271 99v12 M282 96v18 M293 85v40 M304 72v66
+    M315 60v90 M326 70v70 M337 84v42 M348 94v22 M359 99v12
+    M370 98v14 M381 91v28 M392 76v58 M403 58v94 M414 43v124
+    M425 52v106 M436 69v72 M447 84v42 M458 88v34 M469 81v48
+    M480 70v70 M491 77v56 M502 91v28 M513 98v14 M524 100v10
+    M535 97v16 M546 91v28 M557 81v48 M568 63v84 M579 43v124
+    M590 28v154 M601 41v128 M612 58v94 M623 76v58 M634 85v40
+    M645 79v52 M656 66v78 M667 57v96 M678 68v74 M689 85v40
+    M700 95v20 M711 99v12 M722 98v14 M733 93v24 M744 83v44
+    M755 66v78 M766 52v106 M777 61v88 M788 75v60 M799 89v32
+    M810 97v16 M821 98v14 M832 92v26 M843 80v50 M854 72v66
+    M865 82v46 M876 94v22 M887 99v12 M898 101v8 M909 97v16
+    M920 91v28 M931 95v20 M942 99v12 M953 102v6 M964 104v2 M975 104v2"/>
+
+  <!-- Overlapping conversation bubbles -->
+  <path d="M1058 46h68q21 0 21 21v27q0 18-18 21v19l-25-19h-46q-21 0-21-21V67q0-21 21-21Z"
+        fill="#393774" stroke="#9d9aff" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M1021 76h67q21 0 21 21v27q0 21-21 21h-47l-26 20v-21q-16-4-16-20V97q0-21 22-21Z"
+        fill="url(#bubble)" stroke="#1a2045" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="#1c3965">
+    <circle cx="1034" cy="110" r="5.5"/>
+    <circle cx="1054" cy="110" r="5.5"/>
+    <circle cx="1074" cy="110" r="5.5"/>
+  </g>
+
+  <path fill="#99fff0" d="M187 151q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12ZM271 39q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Z"/>
+  <path fill="#d0edff" d="M506 139q0 11 11 11-11 0-11 11 0-11-11-11 11 0 11-11ZM705 33q0 12 12 12-12 0-12 12 0-12-12-12 12 0 12-12ZM1148 144q0 13 13 13-13 0-13 13 0-13-13-13 13 0 13-13Z"/>
+  <path fill="#b9b1ff" d="M970 42q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM894 149q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Z"/>
+</svg>

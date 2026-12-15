@@ -1,0 +1,28 @@
+name: Feature request · 功能建议
+description: Describe a use case and the desired API. 描述场景和期望的接口。
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples only. No credentials, private payloads, audio, transcripts or raw logs.
+        仅使用模拟示例，勿提交凭据、私密请求或响应、音频、转写文本及原始日志。
+        [Report vulnerabilities privately · 私密报告漏洞](https://github.com/nervouna/mimo_flutter_sdk_community/security/advisories/new)
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case and current limitation · 使用场景和当前限制
+      description: What have you tried? 请描述现有做法及遇到的问题。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior · 期望行为
+      description: Show a sample call and expected outcome. 请给出模拟调用及预期结果。
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Public documentation or alternatives · 公开文档或替代方案

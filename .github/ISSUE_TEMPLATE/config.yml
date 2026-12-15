@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Usage and support · 使用与帮助
+    url: https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md
+    about: Find examples and ask general questions. 查阅示例和提问方式。
+  - name: Private vulnerability report · 私密漏洞报告
+    url: https://github.com/nervouna/mimo_flutter_sdk_community/security/advisories/new
+    about: Report security concerns privately. 请勿在公开 Issue 中披露漏洞。
