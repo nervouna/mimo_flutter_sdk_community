@@ -30,13 +30,14 @@ void main() {
   final network = throwsA(isA<MimoNetworkException>());
   MimoClient client(Probe probe, {int retries = 0}) {
     final result = MimoClient(
-        config: MimoClientConfig(
-      apiKey: 'test',
+      config: MimoClientConfig(
+        apiKey: 'test',
+        connectTimeout: short,
+        receiveTimeout: short,
+        maxRetries: retries,
+      ),
       httpClient: probe,
-      connectTimeout: short,
-      receiveTimeout: short,
-      maxRetries: retries,
-    ));
+    );
     addTearDown(result.dispose);
     return result;
   }
@@ -61,6 +62,90 @@ void main() {
     sdk.dispose();
     expect(explicit.closes, 1);
     expect(configured.closes, 0);
+  });
+
+  test('internally created transport always closes exactly once', () {
+    final owned = Probe((_) => throw StateError('unexpected send'));
+    final sdk = http.runWithClient(
+      () => MimoClient(
+        config: const MimoClientConfig(apiKey: 'test'),
+        closeHttpClient: false,
+      ),
+      () => owned,
+    );
+    sdk.dispose();
+    sdk.dispose();
+    expect(owned.closes, 1);
+  });
+
+  test('shared transport survives disposal but disposed clients cannot send',
+      () async {
+    final shared = Probe((_) async => http.StreamedResponse(
+        Stream.value(utf8.encode('data: [DONE]\n\n')), 200));
+    addTearDown(shared.close);
+    final first = MimoClient(
+      config: const MimoClientConfig(apiKey: 'test'),
+      httpClient: shared,
+      closeHttpClient: false,
+    );
+    final second = MimoClient(
+      config: MimoClientConfig(apiKey: 'test', httpClient: shared),
+      closeHttpClient: false,
+    );
+    final pending = first.chatStream(chat);
+    first.dispose();
+    first.dispose();
+    await expectLater(first.messages(messages), network);
+    await expectLater(pending.drain<void>(), network);
+    expect(shared.requests, isEmpty);
+    await second.chatStream(chat).drain<void>();
+    second.dispose();
+    await expectLater(second.chat(chat), network);
+    expect(shared.requests, hasLength(1));
+    expect(shared.closes, 0);
+  });
+
+  test('legacy configured transport is closed by default', () {
+    final configured = Probe((_) => throw StateError('unexpected send'));
+    final sdk = MimoClient(
+      config: MimoClientConfig(apiKey: 'test', httpClient: configured),
+    );
+    sdk.dispose();
+    sdk.dispose();
+    expect(configured.closes, 1);
+  });
+
+  test('methods override legacy stream flags only on the wire', () async {
+    const legacyChat = OpenAIChatRequest(model: 'm', messages: [], stream: true);
+    const legacyMessages = AnthropicMessagesRequest(
+        model: 'm', maxTokens: 8, messages: [], stream: true);
+    final probe = Probe((attempt) async {
+      const replies = [
+        '{"id":"c","object":"chat.completion","created":0,"model":"m","choices":[]}',
+        '',
+        '{"id":"a","type":"message","role":"assistant","model":"m","content":[]}',
+        '',
+      ];
+      return http.StreamedResponse(
+          Stream.value(utf8.encode(replies[attempt - 1])), 200);
+    });
+    final sdk = client(probe);
+    await sdk.chat(legacyChat);
+    await sdk.chatStream(chat).drain<void>();
+    await sdk.messages(legacyMessages);
+    await sdk.messagesStream(messages).drain<void>();
+    expect(legacyChat.stream, isTrue);
+    expect(legacyMessages.stream, isTrue);
+    expect(legacyChat.toJson()['stream'], isTrue);
+    expect(legacyMessages.toJson()['stream'], isTrue);
+    expect(chat.toJson()['stream'], isFalse);
+    expect(messages.toJson()['stream'], isFalse);
+    expect(probe.requests.cast<http.Request>().map((r) => jsonDecode(r.body)), [
+      {...legacyChat.toJson(), 'stream': false},
+      {...chat.toJson(), 'stream': true},
+      {...legacyMessages.toJson(), 'stream': false},
+      {...messages.toJson(), 'stream': true},
+    ]);
   });
 
   test('header timeout cancels late response without replay', () async {

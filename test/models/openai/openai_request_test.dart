@@ -146,7 +146,7 @@ void main() {
       expect(json['stream'], false);
     });
 
-    test('toJson includes all optional fields', () {
+    test('toJson includes all optional fields including legacy stream', () {
       final req = OpenAIChatRequest(
         model: 'gpt-4',
         messages: [OpenAIMessage.user('hi')],

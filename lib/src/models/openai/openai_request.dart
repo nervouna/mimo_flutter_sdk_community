@@ -13,6 +13,7 @@ class OpenAIChatRequest {
     this.toolChoice,
     this.responseFormat,
     this.thinking,
+    @Deprecated('Use MimoClient.chat or MimoClient.chatStream instead.')
     this.stream = false,
     this.audio,
     this.frequencyPenalty,
@@ -29,7 +30,12 @@ class OpenAIChatRequest {
   final OpenAIToolChoice? toolChoice;
   final OpenAIResponseFormat? responseFormat;
   final OpenAIThinkingConfig? thinking;
+
+  /// Preserved by [toJson]. The SDK sets the outgoing flag to false for
+  /// `chat` and true for `chatStream`, regardless of this value.
+  @Deprecated('Use MimoClient.chat or MimoClient.chatStream instead.')
   final bool stream;
+
   final OpenAIAudioConfig? audio;
   final double? frequencyPenalty;
   final double? presencePenalty;

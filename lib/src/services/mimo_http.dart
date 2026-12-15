@@ -11,14 +11,24 @@ import '../models/common.dart';
 
 /// Shared lifecycle for JSON requests and incremental SSE responses.
 class MimoHttp {
-  factory MimoHttp({required MimoClientConfig config, http.Client? client}) {
+  factory MimoHttp({
+    required MimoClientConfig config,
+    http.Client? client,
+    bool closeHttpClient = true,
+  }) {
     if (config.maxRetries < 0) {
       throw ArgumentError.value(config.maxRetries, 'maxRetries');
     }
-    return MimoHttp._(config, client ?? config.httpClient ?? http.Client());
+    final injected = client ?? config.httpClient;
+    return MimoHttp._(
+      config,
+      injected ?? http.Client(),
+      injected == null || closeHttpClient,
+    );
   }
 
-  MimoHttp._(this._config, this._client);
+  MimoHttp._(this._config, this._client, this._closeHttpClient);
+  final bool _closeHttpClient;
   final MimoClientConfig _config;
   final http.Client _client;
   final _pendingRetries = <void Function()>{};
@@ -212,6 +222,6 @@ class MimoHttp {
     for (final cancel in _pendingRetries.toList()) {
       cancel();
     }
-    _client.close();
+    if (_closeHttpClient) _client.close();
   }
 }

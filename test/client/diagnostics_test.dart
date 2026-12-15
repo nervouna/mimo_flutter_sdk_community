@@ -53,8 +53,8 @@ void main() {
         receiveTimeout: const Duration(milliseconds: 50),
         maxRetries: retries,
         onDiagnostic: callback ?? events.add,
-        httpClient: MockClient.streaming((_, __) => send(++attempts)),
       ),
+      client: MockClient.streaming((_, __) => send(++attempts)),
     );
     addTearDown(client.dispose);
     return client;
