@@ -25,17 +25,19 @@
 
 | 枚举值 | 模型 ID | 说明 |
 |--------|---------|------|
-| `MimoModel.mimoV2Pro` | `mimo-v2-pro` | 旗舰推理模型 |
-| `MimoModel.mimoV2Omni` | `mimo-v2-omni` | 多模态模型（图片/视频/音频） |
-| `MimoModel.mimoV2Flash` | `mimo-v2-flash` | 轻量快速模型 |
-| `MimoModel.mimoV2Tts` | `mimo-v2-tts` | 语音合成模型 |
+| `MimoModel.mimoV26Pro` | `mimo-v2.6-pro` | 推理 |
+| `MimoModel.mimoV26Flash` | `mimo-v2.6-flash` | Flash 对话 |
+| `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed 对话 |
+| `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | 语音合成 |
+
+从 0.1.0 升级时，建议将 V2 Pro 或 Omni 换成 V2.6 Pro，Flash 换成 V2.6 Flash，语音合成换成 V2.5 TTS。已弃用的枚举保留原有 ID 和索引。请同步更新穷举式 switch 和直接写入的模型 ID。对话请求仍可传字符串，具体功能取决于模型和账号权限。
 
 ## 安装
 
 ```yaml
 # pubspec.yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.1.0
+  mimo_flutter_sdk_community: ^0.2.0
 ```
 
 ```sh
@@ -44,32 +46,39 @@ dart pub get
 
 ## 快速上手
 
+请在可信后端运行以下 Dart 示例，通过进程环境变量注入 `MIMO_API_KEY`。Flutter 客户端应通过后端发起请求，切勿将密钥打包进应用。
+
 ```dart
+import 'dart:io';
 import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 
-final client = MimoClient(
-  config: MimoClientConfig(apiKey: 'your-api-key'),
-);
+Future<void> main() async {
+  final client = MimoClient(
+    config: MimoClientConfig(apiKey: Platform.environment['MIMO_API_KEY']!),
+  );
+  try {
+    // 非流式调用
+    final response = await client.chat(OpenAIChatRequest(
+      model: MimoModel.mimoV26Pro.id,
+      messages: [OpenAIMessage.user('你好，你是谁？')],
+    ));
+    print(response.choices.first.message.content);
 
-// 同步调用
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
-  messages: [OpenAIMessage.user('你好，你是谁？')],
-));
-print(response.choices.first.message.content);
-
-// 流式调用
-await for (final chunk in client.chatStream(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
-  messages: [OpenAIMessage.user('讲个故事')],
-))) {
-  final delta = chunk.choices.first.delta;
-  if (delta.content != null) {
-    stdout.write(delta.content);
+    // 流式调用
+    await for (final chunk in client.chatStream(OpenAIChatRequest(
+      model: MimoModel.mimoV26Pro.id,
+      messages: [OpenAIMessage.user('讲个故事')],
+    ))) {
+      if (chunk.choices.isEmpty) continue;
+      final delta = chunk.choices.first.delta;
+      if (delta.content != null) {
+        stdout.write(delta.content);
+      }
+    }
+  } finally {
+    client.dispose();
   }
 }
-
-client.dispose();
 ```
 
 ## 使用方法
@@ -78,7 +87,7 @@ client.dispose();
 
 ```dart
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [
     OpenAIMessage.system('你是一个 Flutter 工程师。'),
     OpenAIMessage.user('什么是 Flutter？'),
@@ -92,7 +101,7 @@ final response = await client.chat(OpenAIChatRequest(
 
 ```dart
 final response = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   maxTokens: 1024,
   system: '你是一个 Flutter 工程师。',
   messages: [
@@ -106,16 +115,17 @@ final response = await client.messages(AnthropicMessagesRequest(
 ```dart
 // OpenAI
 await for (final chunk in client.chatStream(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [OpenAIMessage.user('写一首关于 Dart 的诗')],
 ))) {
+  if (chunk.choices.isEmpty) continue;
   final delta = chunk.choices.first.delta;
   if (delta.content != null) stdout.write(delta.content);
 }
 
 // Anthropic
 await for (final event in client.messagesStream(AnthropicMessagesRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   maxTokens: 256,
   messages: [AnthropicMessage.user('写一首关于 Dart 的诗')],
 ))) {
@@ -144,7 +154,7 @@ final tools = [
 ];
 
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [OpenAIMessage.user('北京今天天气怎么样？')],
   tools: tools,
 ));
@@ -159,10 +169,12 @@ if (choice.message.toolCalls != null) {
 
 ### 图片理解
 
+使用 Base64 输入时，请导入 `dart:convert`。
+
 ```dart
 // 图片 URL
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Omni.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('描述这张图片'),
@@ -173,8 +185,8 @@ final response = await client.chat(OpenAIChatRequest(
 
 // Base64 图片
 final base64Data = base64Encode(await File('photo.png').readAsBytes());
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Omni.id,
+final imageResponse = await client.chat(OpenAIChatRequest(
+  model: MimoModel.mimoV26Pro.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('描述这张图片'),
@@ -188,13 +200,15 @@ final response = await client.chat(OpenAIChatRequest(
 
 ```dart
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [OpenAIMessage.user('今天有什么新闻？')],
   tools: [OpenAITool.webSearch()],
 ));
 ```
 
 ### 语音合成 (TTS)
+
+默认模型为 `mimo-v2.5-tts`。客户端将文本作为 assistant 消息发送到对话补全接口，并解码 `choices[0].message.audio.data`。返回的字节可直接写入文件。以下示例使用默认音色（`mimo_default`）和 WAV 格式。
 
 ```dart
 final audioBytes = await client.tts(
@@ -211,7 +225,7 @@ await File('output.wav').writeAsBytes(audioBytes);
 ```dart
 // OpenAI
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [OpenAIMessage.user('25 * 47 等于多少？')],
   thinking: OpenAIThinkingConfig.enabled(),
 ));
@@ -223,8 +237,8 @@ if (message.reasoningContent != null) {
 print('回答: ${message.content}');
 
 // Anthropic
-final response = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV2Pro.id,
+final anthropicResponse = await client.messages(AnthropicMessagesRequest(
+  model: MimoModel.mimoV26Pro.id,
   maxTokens: 2048,
   messages: [AnthropicMessage.user('25 * 47 等于多少？')],
   thinking: AnthropicThinkingConfig.enabled(budgetTokens: 1024),
@@ -235,7 +249,7 @@ final response = await client.messages(AnthropicMessagesRequest(
 
 ```dart
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV2Pro.id,
+  model: MimoModel.mimoV26Pro.id,
   messages: [
     OpenAIMessage.user(
       '列出 3 种编程语言，返回 JSON：'
@@ -251,13 +265,11 @@ final response = await client.chat(OpenAIChatRequest(
 ```dart
 final client = MimoClient(
   config: MimoClientConfig(
-    apiKey: 'your-api-key',
+    apiKey: Platform.environment['MIMO_API_KEY']!,
     baseUrl: 'https://api.xiaomimimo.com',  // 默认值
     defaultFormat: MimoApiFormat.openai,      // 默认值
-    connectTimeout: Duration(seconds: 30),    // 默认值
     receiveTimeout: Duration(seconds: 120),   // 默认值
     headers: {'X-Custom': 'value'},           // 可选
-    httpClient: customHttpClient,             // 可选
   ),
 );
 ```
@@ -282,6 +294,14 @@ try {
 } on MimoException catch (e) {
   // 其他未预期的错误
 }
+```
+
+## 可选的在线验证
+
+在仓库根目录运行。通过环境变量注入 `MIMO_API_KEY`，并将 `MIMO_BASE_URL` 显式设为可信 HTTPS 源地址。请勿包含 `/v1` 等路径、凭据、查询参数或片段。缺少任一变量时会跳过检查。运行时会实际调用 OpenAI 兼容接口、Anthropic 兼容接口和语音合成服务，可能产生费用。
+
+```sh
+MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 ```
 
 ## 环境要求

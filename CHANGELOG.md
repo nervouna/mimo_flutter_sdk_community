@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- Select MiMo V2.6 Pro, Flash, Pro UltraSpeed and V2.5 TTS via `MimoModel`.
+- Run optional OpenAI, Anthropic and speech checks with `dart tool/live_check.dart`.
+
+### Changed
+
+- `MimoClient.tts()` now defaults to `mimo-v2.5-tts`, sends assistant text to
+  `/v1/chat/completions` and decodes the nested Base64 audio into bytes.
+- OpenAI requests use OpenAI headers even when the configured default is Anthropic.
+
+### Deprecated
+
+- The four V2 model constants retain their original IDs and indices.
+  Migrate exhaustive switches to cover the four new values.
+
 ## [0.1.0] - 2026-03-27
 
 ### Added
