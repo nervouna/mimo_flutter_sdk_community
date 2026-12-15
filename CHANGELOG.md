@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Transcribe WAV or MP3 bytes with `MimoClient.transcribe()` and MiMo V2.5 ASR.
+  Choose automatic language detection, Chinese or English.
+- Pass optional speaking instructions and a preset voice ID to `tts()`.
+- Try a speech synthesis and transcription round trip in `example/speech.dart`
+  and the opt-in live checks.
+
+### Migration
+
+- Existing TTS calls keep their defaults. Include `MimoModel.mimoV25Asr`
+  in exhaustive switches over `MimoModel`.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

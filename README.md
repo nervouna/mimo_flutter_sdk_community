@@ -18,6 +18,7 @@ Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, stre
 | Video understanding | ✅ | — |
 | Audio understanding | ✅ | — |
 | Text-to-speech (TTS) | ✅ | — |
+| Speech recognition (ASR) | ✅ | — |
 | Structured output | ✅ | — |
 | Thinking mode | ✅ | ✅ |
 
@@ -29,6 +30,9 @@ Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, stre
 | `MimoModel.mimoV26Flash` | `mimo-v2.6-flash` | Flash chat |
 | `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed chat |
 | `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | Speech synthesis |
+| `MimoModel.mimoV25Asr` | `mimo-v2.5-asr` | Speech recognition |
+
+Upgrading from 0.2.0? Add `MimoModel.mimoV25Asr` to exhaustive switches. Existing TTS calls keep their defaults.
 
 When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash, and V2.5 TTS for speech. The deprecated constants retain their original IDs and indices. Update exhaustive switches and any literal model IDs. Chat requests still accept strings. Feature availability depends on the model and account.
 
@@ -37,7 +41,7 @@ When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash
 ```yaml
 # pubspec.yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.2.0
+  mimo_flutter_sdk_community: ^0.3.0
 ```
 
 ```sh
@@ -213,12 +217,32 @@ The default model is `mimo-v2.5-tts`. The client submits the text as an assistan
 ```dart
 final audioBytes = await client.tts(
   input: 'Hello, this is MiMo TTS.',
-  voice: TtsVoice.mimoDefault,
+  instructions: 'Speak slowly and clearly.',
+  voiceId: 'mimo_default',
   format: TtsAudioFormat.wav,
 );
 
 await File('output.wav').writeAsBytes(audioBytes);
 ```
+
+Use `instructions` to describe how to speak. A preset `voiceId` overrides the `voice` enum. Both parameters are optional. Omit them instead of passing blank strings.
+
+### Speech recognition (ASR)
+
+Pass the WAV bytes from the previous example directly to `transcribe()`. The SDK encodes the audio for `mimo-v2.5-asr` and returns the transcript as a string.
+
+```dart
+final transcript = await client.transcribe(
+  audio: audioBytes,
+  format: AsrAudioFormat.wav,
+  language: AsrLanguage.en,
+);
+stdout.writeln(transcript);
+```
+
+Use `AsrAudioFormat.wav` (default) or `AsrAudioFormat.mp3` to match your file. The Base64-encoded audio must fit within 10 MiB. You can omit `language` or select `AsrLanguage.auto`, `AsrLanguage.zh` or `AsrLanguage.en`.
+
+To try both calls on a backend, run `dart example/speech.dart` with `MIMO_API_KEY` set. Without the key the example skips. Both calls may incur charges. Text and audio go to MiMo. Only upload recordings you have permission to share, and keep private transcripts out of logs.
 
 ### Thinking mode
 
@@ -298,7 +322,7 @@ try {
 
 ## Optional live checks
 
-From the repository root, inject `MIMO_API_KEY` into the environment and set `MIMO_BASE_URL` to a trusted HTTPS origin only. Omit paths such as `/v1`, credentials, queries and fragments. Without either variable the check skips. Running it makes real OpenAI-compatible, Anthropic-compatible and speech requests that can incur charges.
+From the repository root, inject `MIMO_API_KEY` into the environment and set `MIMO_BASE_URL` to a trusted HTTPS origin only. Omit paths such as `/v1`, credentials, queries and fragments. Without either variable the check skips. Running it makes real OpenAI-compatible, Anthropic-compatible and speech requests that can incur charges. The speech check synthesizes a short WAV and transcribes the same bytes.
 
 ```sh
 MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart

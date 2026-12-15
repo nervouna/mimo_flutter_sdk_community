@@ -18,6 +18,7 @@
 | 视频理解 | ✅ | — |
 | 音频理解 | ✅ | — |
 | 语音合成 (TTS) | ✅ | — |
+| 语音识别 (ASR) | ✅ | — |
 | 结构化输出 | ✅ | — |
 | 思考模式 | ✅ | ✅ |
 
@@ -29,6 +30,9 @@
 | `MimoModel.mimoV26Flash` | `mimo-v2.6-flash` | Flash 对话 |
 | `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed 对话 |
 | `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | 语音合成 |
+| `MimoModel.mimoV25Asr` | `mimo-v2.5-asr` | 语音识别 |
+
+从 0.2.0 升级时，请在穷举式 switch 中补上 `MimoModel.mimoV25Asr`。已有语音合成调用的默认行为保持不变。
 
 从 0.1.0 升级时，建议将 V2 Pro 换成 V2.6 Pro，Omni 或 Flash 换成 V2.6 Flash，语音合成换成 V2.5 TTS。已弃用的枚举保留原有 ID 和索引。请同步更新穷举式 switch 和直接写入的模型 ID。对话请求仍可传字符串，具体功能取决于模型和账号权限。
 
@@ -37,7 +41,7 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.2.0
+  mimo_flutter_sdk_community: ^0.3.0
 ```
 
 ```sh
@@ -213,12 +217,32 @@ final response = await client.chat(OpenAIChatRequest(
 ```dart
 final audioBytes = await client.tts(
   input: '你好，这是 MiMo 语音合成。',
-  voice: TtsVoice.mimoDefault,
+  instructions: '请用普通话清晰地朗读。',
+  voiceId: 'mimo_default',
   format: TtsAudioFormat.wav,
 );
 
 await File('output.wav').writeAsBytes(audioBytes);
 ```
+
+可用 `instructions` 指定朗读方式。预设音色 ID `voiceId` 优先于 `voice` 枚举。两个参数均可省略，传入时不能为空白字符串。
+
+### 语音识别 (ASR)
+
+将上例生成的 WAV 字节直接传入 `transcribe()`。SDK 负责将音频编码后发给 `mimo-v2.5-asr`，并以字符串返回转写结果。
+
+```dart
+final transcript = await client.transcribe(
+  audio: audioBytes,
+  format: AsrAudioFormat.wav,
+  language: AsrLanguage.zh,
+);
+stdout.writeln(transcript);
+```
+
+根据文件格式选择 `AsrAudioFormat.wav`（默认）或 `AsrAudioFormat.mp3`。音频经 Base64 编码后不得超过 10 MiB。`language` 可省略，也可选择 `AsrLanguage.auto`（自动识别）、`AsrLanguage.zh`（中文）或 `AsrLanguage.en`（英文）。
+
+在后端设置 `MIMO_API_KEY` 后，运行 `dart example/speech.dart` 即可体验合成与转写。缺少密钥时会跳过示例。两次调用均可能收费。文本和音频会发送至 MiMo，请只上传已获授权分享的录音，避免将私密转写结果记入日志。
 
 ### 思考模式
 
@@ -298,7 +322,7 @@ try {
 
 ## 可选的在线验证
 
-在仓库根目录运行。通过环境变量注入 `MIMO_API_KEY`，并将 `MIMO_BASE_URL` 显式设为可信 HTTPS 源地址。请勿包含 `/v1` 等路径、凭据、查询参数或片段。缺少任一变量时会跳过检查。运行时会实际调用 OpenAI 兼容接口、Anthropic 兼容接口和语音合成服务，可能产生费用。
+在仓库根目录运行。通过环境变量注入 `MIMO_API_KEY`，并将 `MIMO_BASE_URL` 显式设为可信 HTTPS 源地址。请勿包含 `/v1` 等路径、凭据、查询参数或片段。缺少任一变量时会跳过检查。运行时会实际调用 OpenAI 兼容接口、Anthropic 兼容接口和语音合成服务，可能产生费用。语音检查会先合成一段 WAV 音频，再转写这段音频。
 
 ```sh
 MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
