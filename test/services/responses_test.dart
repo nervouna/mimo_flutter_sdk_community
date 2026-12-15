@@ -140,14 +140,27 @@ void main() {
     for (final body in [
       'bad',
       '{}',
-      '{"type":"error"}',
-      '{"type":"response.failed"}',
       '{"type":"response.completed","response":1}'
     ]) {
       await expectLater(
           client(Stream.value(utf8.encode('data: $body\n\n')))
               .responsesStream(request),
-          emitsError(isA<MimoException>()));
+          emitsError(isA<MimoInvalidResponseException>()));
+    }
+    await expectLater(
+        client(Stream.value(utf8.encode('{"status":"failed"}')), stream: false)
+            .responses(request),
+        throwsA(isA<MimoApiException>()));
+    for (final frame in [
+      'data: {"type":"error"}',
+      'data: {"type":"response.failed"}',
+      'event: response.error\ndata: {}',
+      'data: {"type":"response.completed","response":{"status":"failed"}}',
+    ]) {
+      await expectLater(
+          client(Stream.value(utf8.encode('$frame\n\n')))
+              .responsesStream(request),
+          emitsError(isA<MimoApiException>()));
     }
     await expectLater(
         client(Stream.value([255, 10, 10])).responsesStream(request),

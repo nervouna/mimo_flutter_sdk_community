@@ -1,5 +1,3 @@
-import '../../errors/mimo_exception.dart';
-
 /// A text prompt or a list of input items for the Responses API.
 class ResponsesRequest {
   ResponsesRequest({
@@ -45,15 +43,8 @@ class ResponsesRequest {
       };
 }
 
-Never _invalid() => throw const MimoInvalidResponseException(
-    'Malformed Responses API payload.');
-
-void _checkError(Map<String, dynamic> json) {
-  if (json['error'] != null || json['status'] == 'failed') {
-    throw MimoApiException('Responses API request failed.',
-        statusCode: 200, details: json);
-  }
-}
+Never _invalid() =>
+    throw const FormatException('Malformed Responses API payload.');
 
 /// A response with original metadata, including usage and tool calls.
 class ResponsesResult {
@@ -66,7 +57,6 @@ class ResponsesResult {
   final String outputText;
 
   factory ResponsesResult.fromJson(Map<String, dynamic> json) {
-    _checkError(json);
     final id = json['id'];
     final status = json['status'];
     final items = json['output'];
@@ -103,15 +93,6 @@ class ResponsesEvent {
   factory ResponsesEvent.fromJson(Map<String, dynamic> json,
       {String? eventType}) {
     final type = json['type'] ?? eventType;
-    _checkError(json);
-    if (type == 'response.failed' ||
-        type == 'error' ||
-        type == 'response.error' ||
-        eventType == 'error' ||
-        eventType == 'response.failed') {
-      throw MimoApiException('Responses API stream failed.',
-          statusCode: 200, details: json);
-    }
     if (type is! String || type.isEmpty) _invalid();
     final nested = json['response'];
     if (nested != null && nested is! Map<String, dynamic>) _invalid();
