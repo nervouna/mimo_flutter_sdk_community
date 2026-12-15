@@ -100,6 +100,14 @@ class MimoApiException extends MimoException {
   String toString() => 'MimoApiException($statusCode): $message';
 }
 
+/// A tool callback, result encoding or execution budget failed.
+class MimoToolException extends MimoException {
+  const MimoToolException(super.message);
+
+  @override
+  String toString() => 'MimoToolException: $message';
+}
+
 /// Malformed response JSON.
 class MimoInvalidResponseException extends MimoException {
   const MimoInvalidResponseException(super.message, {super.details});
