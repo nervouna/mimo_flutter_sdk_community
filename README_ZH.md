@@ -4,13 +4,14 @@
 
 基于纯 Dart 的 [小米 MIMO](https://platform.xiaomimimo.com/) 大语言模型 API 客户端。
 
-兼容 **OpenAI** 和 **Anthropic** 两种接口格式，支持流式输出、工具调用、多模态输入、TTS、思考模式等能力。
+兼容 **OpenAI** 和 **Anthropic** 两种接口格式，支持流式输出、工具调用、多模态输入、TTS、ASR、思考模式等能力。
 
 ## 功能特性
 
 | 功能 | OpenAI 接口 | Anthropic 接口 |
 |------|:-:|:-:|
 | 对话补全 | ✅ | ✅ |
+| Responses API | ✅ | — |
 | 流式输出 (SSE) | ✅ | ✅ |
 | 工具调用 | ✅ | ✅ |
 | 联网搜索 | ✅ | — |
@@ -41,7 +42,7 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.3.0
+  mimo_flutter_sdk_community: ^0.4.0
 ```
 
 ```sh
@@ -86,6 +87,32 @@ Future<void> main() async {
 ```
 
 ## 使用方法
+
+### Responses API
+
+`ResponsesRequest` 的 `input` 接受字符串或由 JSON 对象组成的输入列表。可通过 `instructions` 指定要求，通过 `tools` 和 `toolChoice` 设置工具调用，或通过 `text` 配置结构化输出。需要对话历史时，请将历史内容放入输入列表。SDK 不支持 `previous_response_id` 和 `background`。
+
+应用中可选择以下一种调用方式。运行 `dart example/responses.dart` 时，[后端示例](example/responses.dart) 会发送两次请求，可能分别计费。缺少 `MIMO_API_KEY` 时会跳过。
+
+```dart
+final request = ResponsesRequest(
+  model: MimoModel.mimoV26Flash.id,
+  input: 'Say hello in two words.',
+  reasoningEffort: 'none',
+  maxOutputTokens: 32,
+);
+final result = await client.responses(request);
+stdout.writeln(result.outputText);
+
+await for (final event in client.responsesStream(request)) {
+  final delta = event.delta;
+  if (event.type == 'response.output_text.delta' && delta != null) {
+    stdout.write(delta);
+  }
+}
+```
+
+`result.outputText` 仅拼接 `output_text` 文本块。请通过 `result.output` 读取函数调用。原始 JSON 保留了用量等额外字段，流式事件的原始数据可通过 `event.raw` 读取。
 
 ### OpenAI 接口
 
@@ -292,11 +319,21 @@ final client = MimoClient(
     apiKey: Platform.environment['MIMO_API_KEY']!,
     baseUrl: 'https://api.xiaomimimo.com',  // 默认值
     defaultFormat: MimoApiFormat.openai,      // 默认值
+    connectTimeout: Duration(seconds: 30),
+    maxRetries: 0,
     receiveTimeout: Duration(seconds: 120),   // 默认值
     headers: {'X-Custom': 'value'},           // 可选
   ),
 );
 ```
+
+### 从 0.3.0 升级
+
+现有对话调用方式可以保留。对于耗时较长的请求，请检查以下设置。
+
+- `connectTimeout` 从发送请求计时，直至收到响应头。`receiveTimeout` 限制响应体连续无数据的时长，也适用于 SSE 和错误响应体。两种超时均抛出 `MimoNetworkException`。
+- 取消 SSE 订阅或用 `break` 退出 `await for` 循环即可停止读取底层数据流。
+- `maxRetries` 默认为零。启用后，仅在尚未交付输出且收到 HTTP 429、502、503 或 504 时重试。网络故障或已开始输出的流不会自动重放。重复请求可能再次计费。
 
 ## 错误处理
 
@@ -322,7 +359,7 @@ try {
 
 ## 可选的在线验证
 
-在仓库根目录运行。通过环境变量注入 `MIMO_API_KEY`，并将 `MIMO_BASE_URL` 显式设为可信 HTTPS 源地址。请勿包含 `/v1` 等路径、凭据、查询参数或片段。缺少任一变量时会跳过检查。运行时会实际调用 OpenAI 兼容接口、Anthropic 兼容接口和语音合成服务，可能产生费用。语音检查会先合成一段 WAV 音频，再转写这段音频。
+在仓库根目录运行。通过环境变量注入 `MIMO_API_KEY`，并将 `MIMO_BASE_URL` 显式设为可信 HTTPS 源地址。请勿包含 `/v1` 等路径、凭据、查询参数或片段。缺少任一变量时会跳过检查。运行时会实际调用 OpenAI 兼容接口、Anthropic 兼容接口、Responses 的两种模式和语音服务，可能产生费用。语音检查会先合成一段 WAV 音频，再转写这段音频。
 
 ```sh
 MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
@@ -332,6 +369,8 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 
 - Dart SDK >= 3.0.0
 - 有效的 Xiaomi MIMO API key，前往 [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) 获取
+
+CI 在 Dart 3.0.0 和稳定版上运行测试。稳定版任务还会执行静态分析和导入边界检查，并将 `lib/` 的 LCOV 覆盖率报告上传为 GitHub Actions 构件。
 
 ## 许可证
 

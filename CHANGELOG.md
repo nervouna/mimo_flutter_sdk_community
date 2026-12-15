@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- Use `responses()` or `responsesStream()` for text, input items and tools.
+  See `example/responses.dart` for both modes.
+- Opt in to retries for HTTP 429, 502, 503 and 504 with `maxRetries`.
+  The default is zero. Repeated requests may incur additional charges.
+- CI now tests Dart 3.0.0 and stable, and uploads LCOV coverage on stable.
+
+### Changed
+
+- Review timeout settings when upgrading. `connectTimeout` now applies through
+  response headers and `receiveTimeout` limits inactivity in the body, including SSE.
+  Timeouts surface as `MimoNetworkException`.
+- Cancelling an SSE subscription now cancels the underlying stream.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added
