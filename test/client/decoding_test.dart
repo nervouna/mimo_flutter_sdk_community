@@ -6,11 +6,12 @@ import 'package:http/testing.dart';
 import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 import 'package:test/test.dart';
 
-MimoClient _client(Stream<List<int>> bytes, {int status = 200}) {
+MimoClient _client(Stream<List<int>> bytes,
+    {int status = 200, Map<String, String> headers = const {}}) {
   final client = MimoClient(
     config: const MimoClientConfig(apiKey: 'test'),
     httpClient: MockClient.streaming(
-        (_, __) async => http.StreamedResponse(bytes, status)),
+        (_, __) async => http.StreamedResponse(bytes, status, headers: headers)),
   );
   addTearDown(client.dispose);
   return client;
@@ -193,6 +194,42 @@ void main() {
         sdk.responses(request), throwsA(isA<JsonUnsupportedObjectError>()));
     await expectLater(sdk.responsesStream(request).toList(),
         throwsA(isA<JsonUnsupportedObjectError>()));
+  });
+
+  test('missing chat choices explain why output cannot be read', () async {
+    const body = '{$completion,"extra":"private"}';
+    final missing = throwsA(invalid.having((e) => e.message, 'diagnostic',
+        allOf(contains('choices'), contains('text'), contains('tool'))));
+    await expectLater(_reply(body).chat(chat), missing);
+    await expectLater(
+        _reply('data: $body\n\n').chatStream(chat).toList(), missing);
+  });
+
+  test('TTS redacts HTTP failures and retains rate limit metadata', () async {
+    final sdk = _client(
+      Stream.value(
+          utf8.encode('{"error":{"message":"private","code":"private"}}')),
+      status: 429,
+      headers: {'retry-after': '3', 'x-request-id': 'request-1'},
+    );
+    await expectLater(
+        sdk.tts(input: 'private'),
+        throwsA(isA<MimoRateLimitException>()
+            .having((e) => e.message, 'message', 'Speech request failed.')
+            .having((e) => e.statusCode, 'status', 429)
+            .having((e) => e.requestId, 'request ID', 'request-1')
+            .having((e) => e.retryAfter, 'retry', const Duration(seconds: 3))
+            .having((e) => e.errorCode, 'code', isNull)
+            .having((e) => e.details, 'details', isNull)));
+  });
+
+  test('TTS redacts transport failures without retaining the cause', () async {
+    final sdk = _client(Stream.error(http.ClientException('private')));
+    await expectLater(
+        sdk.tts(input: 'private'),
+        throwsA(isA<MimoNetworkException>()
+            .having((e) => e.message, 'message', 'Speech request failed.')
+            .having((e) => e.details, 'details', isNull)));
   });
 
   for (final operation in ['ASR', 'TTS']) {

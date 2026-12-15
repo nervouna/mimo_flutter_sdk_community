@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../client/client_config.dart';
+import '../errors/mimo_exception.dart';
 import '../models/common.dart';
 import '../models/openai/openai_chunk.dart';
 import '../models/openai/openai_request.dart';
@@ -20,6 +21,16 @@ class OpenAIService {
   final MimoHttp _http;
   static const _path = '/v1/chat/completions';
 
+  static List<dynamic> _choices(Map<String, dynamic> json) {
+    final choices = json['choices'];
+    if (choices is! List) {
+      throw const MimoInvalidResponseException(
+          'Cannot read text or tool output from the chat response because '
+          'the choices list is missing or invalid.');
+    }
+    return choices;
+  }
+
   /// Non-streaming chat completion.
   Future<OpenAIChatResponse> chat(OpenAIChatRequest request) async {
     final body = request.toJson();
@@ -28,7 +39,7 @@ class OpenAIService {
     final response = await _http.post(_path, body);
     return decodeReply(response.bodyBytes, (json) {
       // The model silently treats other content types as null.
-      for (final choice in json['choices'] as List) {
+      for (final choice in _choices(json)) {
         if (choice case {'message': {'content': final content}}) {
           if (content != null && content is! String && content is! List) {
             throw invalidResponse;
@@ -46,7 +57,7 @@ class OpenAIService {
 
     final bytes = _http.stream(_path, body);
     return decodeEvents(bytes, (json, _) {
-      if (json['choices'] is! List) throw invalidResponse;
+      _choices(json);
       return OpenAIChunk.fromJson(json);
     });
   }
