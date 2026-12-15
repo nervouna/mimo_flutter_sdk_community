@@ -74,19 +74,85 @@ class OpenAIService {
     }
   }
 
+  /// Transcribes a single audio recording with MiMo ASR.
+  Future<String> transcribe({
+    required List<int> audio,
+    AsrAudioFormat format = AsrAudioFormat.wav,
+    AsrLanguage? language,
+  }) async {
+    final encodedLength = ((audio.length + 2) ~/ 3) * 4;
+    if (audio.isEmpty || encodedLength > 10 * 1024 * 1024 ||
+        audio.any((byte) => byte < 0 || byte > 255)) {
+      throw ArgumentError('Expected nonempty audio bytes up to 10 MiB encoded.');
+    }
+    final data = 'data:${format.mimeType};base64,${base64Encode(audio)}';
+    final body = {
+      'model': MimoModel.mimoV25Asr.id,
+      'messages': [
+        {
+          'role': 'user',
+          'content': [
+            {
+              'type': 'input_audio',
+              'input_audio': {'data': data},
+            },
+          ],
+        },
+      ],
+      if (language != null) 'asr_options': {'language': language.name},
+    };
+    final uri = Uri.parse('${_config.baseUrl}/v1/chat/completions');
+    try {
+      final response = await _client
+          .post(uri, headers: _headers, body: jsonEncode(body))
+          .timeout(_config.receiveTimeout);
+      if (response.statusCode != 200) {
+        // Providers may echo the recording in the error body.
+        throw ErrorMapper.fromResponse(http.Response(
+          'Transcription failed.',
+          response.statusCode,
+          headers: response.headers,
+        ));
+      }
+      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+      if (payload case {
+        'choices': [
+          {'message': {'content': String text}},
+          ...
+        ]
+      }) {
+        return text;
+      }
+      throw const MimoException('Missing transcription text.');
+    } on FormatException {
+      throw const MimoException('Invalid transcription response.');
+    } on http.ClientException {
+      throw const MimoNetworkException('Transcription request failed.');
+    }
+  }
+
   /// Text-to-speech: returns audio bytes (wav/pcm16).
   Future<List<int>> tts({
     required String model,
     required String input,
     String voice = 'mimo_default',
+    String? voiceId,
+    String? instructions,
     String format = 'wav',
   }) async {
+    if (voiceId != null && voiceId.trim().isEmpty) {
+      throw ArgumentError('voiceId cannot be blank.');
+    }
+    if (instructions != null && instructions.trim().isEmpty) {
+      throw ArgumentError('instructions cannot be blank.');
+    }
     final body = {
       'model': model,
       'messages': [
+        if (instructions != null) {'role': 'user', 'content': instructions},
         {'role': 'assistant', 'content': input},
       ],
-      'audio': {'format': format, 'voice': voice},
+      'audio': {'format': format, 'voice': voiceId ?? voice},
     };
 
     final uri = Uri.parse('${_config.baseUrl}/v1/chat/completions');
