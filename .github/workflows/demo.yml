@@ -1,0 +1,44 @@
+name: Offline demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'demo/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/demo.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'demo/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/demo.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Check the Dart backend
+        working-directory: demo/backend
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart test -r expanded
+      - name: Check Flutter and the offline gateway
+        working-directory: demo/flutter_chat
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test --reporter expanded
+      - name: Build the web app
+        working-directory: demo/flutter_chat
+        run: flutter build web --release --no-web-resources-cdn

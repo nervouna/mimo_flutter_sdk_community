@@ -58,9 +58,19 @@ to avoid sharing prior text.
 
 ## Offline checks
 
-From this directory, run `flutter analyze --fatal-infos` and
-`flutter test --reporter expanded`. Tests inject HTTP and media fakes.
-Build with `flutter build web --release --no-web-resources-cdn`.
+The integration test starts its own offline Dart backend on a free loopback
+port. From this directory, resolve the backend dependencies first, then
+return here to run the Flutter checks and build.
+
+```sh
+cd ../backend
+dart pub get
+cd ../flutter_chat
+flutter pub get
+flutter analyze --fatal-infos
+flutter test --reporter expanded
+flutter build web --release --no-web-resources-cdn
+```
 
 ## Offline Simplified Chinese
 

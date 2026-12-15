@@ -15,7 +15,7 @@ An **unofficial**, community-maintained Dart client for [Xiaomi MiMo](https://pl
 
 ## Installation
 
-Run this command in your backend Dart project root. For a new project, first run `dart create -t console mimo_demo` and then `cd mimo_demo`.
+The SDK requires only Dart 3. Run this command in your backend Dart project root. For a new project, first run `dart create -t console mimo_demo` and then `cd mimo_demo`.
 
 ```sh
 dart pub add mimo_flutter_sdk_community
@@ -25,8 +25,10 @@ Alternatively, add this dependency to your project’s `pubspec.yaml` and run `d
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.7.0
+  mimo_flutter_sdk_community: ^0.8.0
 ```
+
+To try chat without a key, skip to the [offline Flutter demo](#flutter-integration).
 
 ## Quick start
 
@@ -60,7 +62,7 @@ Future<void> main() async {
 
 ## Choose a task
 
-From the repository root, run `dart example/chat.dart` or substitute a file below. Missing or blank keys skip cleanly. Each run with a key can cost one request unless noted. Use only inputs you can share with MiMo.
+From the repository root, run `dart pub get` first, then `dart example/chat.dart` or substitute a file below. Missing or blank keys skip cleanly. Each run with a key can cost one request unless noted. Use only inputs you can share with MiMo.
 
 | Task | API | Example and optional arguments |
 |---|---|---|
@@ -212,7 +214,31 @@ A nonblank `modelId` overrides the `model` enum for TTS. Run `dart example/speec
 
 ### Flutter integration
 
-**Flutter → your authenticated backend → MiMo**. Send the prompt over HTTPS. Check user quotas and input size on the backend, keep the model allowlist there and relay only text deltas to the UI. Cancel the upstream subscription on disconnect. Reuse a server client and dispose it at shutdown. The [Flutter walkthrough](https://github.com/nervouna/mimo_flutter_sdk_community/issues/42) is planned.
+Try the [offline walkthrough](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo) without a MiMo account. The [Flutter web app](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo/flutter_chat) talks only to the [local Dart backend](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo/backend) at `http://127.0.0.1:8787`. Only the backend calls MiMo.
+
+For this demo, use Chrome and stable Flutter with web support. Flutter includes Dart. Clone with `git clone https://github.com/nervouna/mimo_flutter_sdk_community.git` and open two terminals in the cloned repository root.
+
+**Terminal 1** — Leave the backend running.
+
+```sh
+cd demo/backend
+dart pub get
+dart run bin/server.dart
+```
+
+**Terminal 2** — Start the UI.
+
+```sh
+cd demo/flutter_chat
+flutter pub get
+flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=7357 --no-web-resources-cdn
+```
+
+Open <http://127.0.0.1:7357> in Chrome. **Offline demo** is the default. Send a prompt with an optional PNG or JPEG (one, up to 1 MiB) for a streamed sample reply. Record up to 60 seconds or upload WAV or MP3 (up to 5 MiB) for a sample transcript. Play a reply to hear a WAV chime.
+
+The UI keeps up to ten completed exchanges in memory and resends their text. The backend saves no history. Reload or choose **New conversation** before switching modes. For live use, set `MIMO_API_KEY` only in the backend environment, restart terminal 1’s server with `dart run bin/server.dart --live` and refresh the status badge. Text, history, images and audio can reach MiMo. Requests including retries and speech may cost money.
+
+Keep the demo on loopback. Other local programs can access it. Production backends need HTTPS, authentication, authorization, quotas, input validation, timeouts and private key storage. Cancel upstream subscriptions on disconnect and dispose of the SDK client at shutdown.
 
 ### Test locally
 
@@ -300,8 +326,8 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 
 ## Requirements
 
-- Dart SDK >= 3.0.0
-- A valid Xiaomi MiMo API key from [platform.xiaomimimo.com](https://platform.xiaomimimo.com/)
+- Dart SDK >= 3.0.0 and < 4.0.0
+- A Xiaomi MiMo API key from [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) for live requests only
 
 CI runs the tests on Dart 3.0.0 and stable. The stable job also checks static analysis and import boundaries, then uploads LCOV coverage for `lib/` as a GitHub Actions artifact.
 
