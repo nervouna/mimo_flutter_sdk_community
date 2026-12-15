@@ -30,7 +30,7 @@ Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, stre
 | `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed chat |
 | `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | Speech synthesis |
 
-When migrating from 0.1.0, use V2.6 Pro for V2 Pro or Omni, V2.6 Flash for Flash, and V2.5 TTS for speech. The deprecated constants retain their original IDs and indices. Update exhaustive switches and any literal model IDs. Chat requests still accept strings. Feature availability depends on the model and account.
+When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash, and V2.5 TTS for speech. The deprecated constants retain their original IDs and indices. Update exhaustive switches and any literal model IDs. Chat requests still accept strings. Feature availability depends on the model and account.
 
 ## Installation
 
@@ -174,7 +174,7 @@ For Base64 input, import `dart:convert`.
 ```dart
 // Image URL
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
+  model: MimoModel.mimoV26Flash.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('Describe this image'),
@@ -186,7 +186,7 @@ final response = await client.chat(OpenAIChatRequest(
 // Base64 image
 final base64Data = base64Encode(await File('photo.png').readAsBytes());
 final imageResponse = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
+  model: MimoModel.mimoV26Flash.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('Describe this image'),

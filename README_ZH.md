@@ -30,7 +30,7 @@
 | `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed 对话 |
 | `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | 语音合成 |
 
-从 0.1.0 升级时，建议将 V2 Pro 或 Omni 换成 V2.6 Pro，Flash 换成 V2.6 Flash，语音合成换成 V2.5 TTS。已弃用的枚举保留原有 ID 和索引。请同步更新穷举式 switch 和直接写入的模型 ID。对话请求仍可传字符串，具体功能取决于模型和账号权限。
+从 0.1.0 升级时，建议将 V2 Pro 换成 V2.6 Pro，Omni 或 Flash 换成 V2.6 Flash，语音合成换成 V2.5 TTS。已弃用的枚举保留原有 ID 和索引。请同步更新穷举式 switch 和直接写入的模型 ID。对话请求仍可传字符串，具体功能取决于模型和账号权限。
 
 ## 安装
 
@@ -174,7 +174,7 @@ if (choice.message.toolCalls != null) {
 ```dart
 // 图片 URL
 final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
+  model: MimoModel.mimoV26Flash.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('描述这张图片'),
@@ -186,7 +186,7 @@ final response = await client.chat(OpenAIChatRequest(
 // Base64 图片
 final base64Data = base64Encode(await File('photo.png').readAsBytes());
 final imageResponse = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
+  model: MimoModel.mimoV26Flash.id,
   messages: [
     OpenAIMessage.userContent([
       OpenAIMessageContent.text('描述这张图片'),
