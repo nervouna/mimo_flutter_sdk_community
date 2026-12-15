@@ -32,7 +32,7 @@ const _invalidReply = MimoInvalidResponseException(
   'Expected a complete assistant reply with valid tool calls or final text.',
 );
 
-Future<String> _generateWithTools(MimoHttp http, OpenAIChatRequest request,
+Future<String> _generateWithTools(ToolChatService service,
     List<MimoTool> tools, int maxSteps) async {
   final registry = <String, MimoTool>{};
   final namePattern = RegExp(r'^[a-zA-Z0-9_-]{1,64}$');
@@ -43,19 +43,18 @@ Future<String> _generateWithTools(MimoHttp http, OpenAIChatRequest request,
     registry[tool.name] = tool;
   }
 
-  final body = request.toJson();
-  body['tools'] = [
+  final definitions = [
     for (final tool in registry.values)
       OpenAITool.function(
         name: tool.name,
         description: tool.description,
         parameters: _snapshotSchema(tool.parameters),
-      ).toJson(),
+      ),
   ];
-  final messages = body['messages'] as List<Map<String, dynamic>>;
+  final results = <OpenAIMessage>[];
   final seen = <String>{};
   for (var step = 1;; step++) {
-    final (choice, original) = await _requestToolChoice(http, body);
+    final choice = await service.next(definitions, results);
     final message = choice.message;
     if (message.role != 'assistant' ||
         message.refusal?.trim().isNotEmpty == true ||
@@ -86,13 +85,12 @@ Future<String> _generateWithTools(MimoHttp http, OpenAIChatRequest request,
     final batch = [
       for (final call in calls) _prepareCall(call, registry, seen),
     ];
-    messages.add(original);
+    results.clear();
     for (final (id, tool, arguments) in batch) {
       try {
         final result = await tool.execute(arguments);
         final text = result is String ? result : jsonEncode(result);
-        messages
-            .add(OpenAIMessage.tool(toolCallId: id, content: text).toJson());
+        results.add(OpenAIMessage.tool(toolCallId: id, content: text));
       } catch (_) {
         // Both callback exceptions and JSON errors can carry private data.
         throw const MimoToolException(
@@ -127,61 +125,5 @@ Map<String, dynamic> _snapshotSchema(Map<String, dynamic> schema) {
     return (call.id, tool, call.function.parseArguments());
   } on FormatException {
     throw _invalidReply;
-  }
-}
-
-typedef _ToolChoice = (OpenAIChoice, Map<String, dynamic>);
-
-// Keep the original assistant object for replay. The normal chat round trip
-// drops fields such as name and explicit null content, and coerces indices.
-_ToolChoice _decodeToolChoice(Map<String, dynamic> json) {
-  final choices = OpenAIChatResponse.fromJson(json).choices;
-  final index = choices.indexWhere((c) => c.index == 0);
-  if (index < 0 || choices.lastIndexWhere((c) => c.index == 0) != index) {
-    throw _invalidReply;
-  }
-  final raw = json['choices'][index];
-  final original = raw['message'] as Map<String, dynamic>;
-  final content = original['content'];
-  if (raw['index'] is! int ||
-      original['name'] is! String? ||
-      (content != null && content is! String && content is! List) ||
-      (content is List && content.any((part) => part['type'] != 'text'))) {
-    throw _invalidReply;
-  }
-  return (choices[index], original);
-}
-
-Future<_ToolChoice> _requestToolChoice(
-    MimoHttp http, Map<String, dynamic> body) async {
-  try {
-    final response =
-        await http.post('/v1/chat/completions', body, redactErrors: true);
-    return decodeReply<_ToolChoice>(response.bodyBytes, _decodeToolChoice,
-        redact: true);
-  } on JsonUnsupportedObjectError {
-    // A request encoding error can retain the partially encoded conversation.
-    throw const MimoToolException('Tool request encoding failed.');
-  } on MimoInvalidResponseException {
-    // JsonExtractor can retain the offending field in details.
-    throw _invalidReply;
-  } on MimoException catch (error) {
-    // A provider can echo prompts, arguments or results in its error body.
-    const message = 'Tool chat request failed.';
-    final id = error.requestId;
-    final retry = error.retryAfter;
-    throw switch (error) {
-      MimoAuthenticationException() =>
-        MimoAuthenticationException(message, requestId: id, retryAfter: retry),
-      MimoRateLimitException() =>
-        MimoRateLimitException(message, requestId: id, retryAfter: retry),
-      MimoServerException() => MimoServerException(message,
-          statusCode: error.statusCode!, requestId: id, retryAfter: retry),
-      MimoApiException() => MimoApiException(message,
-          statusCode: error.statusCode!, requestId: id, retryAfter: retry),
-      MimoNetworkException() =>
-        MimoNetworkException(message, phase: error.phase),
-      _ => MimoException(message, statusCode: error.statusCode),
-    };
   }
 }

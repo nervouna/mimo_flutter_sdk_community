@@ -14,10 +14,10 @@ import '../models/openai/openai_response.dart';
 import '../models/openai/openai_tool.dart';
 import '../models/openai/responses.dart';
 import '../services/anthropic_service.dart';
-import '../services/decoding.dart' show decodeReply;
 import '../services/mimo_http.dart';
 import '../services/openai_service.dart';
 import '../services/responses_service.dart';
+import '../services/tool_chat_service.dart';
 import 'client_config.dart';
 
 part 'chat_session.dart';
@@ -180,7 +180,8 @@ class MimoClient {
       maxCompletionTokens: maxCompletionTokens,
     );
     if (tools.isNotEmpty) {
-      return _generateWithTools(_http, request, tools, maxSteps);
+      return _generateWithTools(
+          ToolChatService(_http, request), tools, maxSteps);
     }
     final response = await chat(request);
     return response.text ??
