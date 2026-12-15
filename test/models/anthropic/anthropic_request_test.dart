@@ -125,7 +125,7 @@ void main() {
       expect(json['system'][0]['type'], 'text');
     });
 
-    test('toJson includes all optional fields including legacy stream', () {
+    test('toJson includes all optional fields and defaults to non-streaming', () {
       final req = AnthropicMessagesRequest(
         model: 'claude-3',
         maxTokens: 1024,
@@ -136,7 +136,6 @@ void main() {
         tools: [const AnthropicTool(name: 'fn')],
         toolChoice: const AnthropicToolChoice.auto(),
         thinking: const AnthropicThinkingConfig.disabled(),
-        stream: true,
         stopSequences: ['\n'],
       );
       final json = req.toJson();
@@ -146,7 +145,7 @@ void main() {
       expect(json['tools'], hasLength(1));
       expect(json['tool_choice'], {'type': 'auto'});
       expect(json['thinking'], {'type': 'disabled'});
-      expect(json['stream'], true);
+      expect(json['stream'], isFalse);
       expect(json['stop_sequences'], ['\n']);
     });
 

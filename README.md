@@ -273,9 +273,15 @@ For custom `baseUrl`, `headers` or timeouts, pass `MimoClientConfig` to `MimoCli
 
 ### Upgrading from 0.4.0
 
-Version 0.5.0 deprecates `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream`. Choose the method as described above. Direct calls to `toJson()` still serialize the supplied `stream` value, defaulting to `false` for both requests. Both flags and the deprecated `MimoClientConfig.httpClient` are scheduled for removal in 1.0.0.
+**Published versions 0.5.0 through 0.8.0** deprecated `OpenAIChatRequest.stream`, `AnthropicMessagesRequest.stream` and `MimoClientConfig.httpClient`, but still accepted their constructor parameters. Direct calls to `toJson()` preserved the supplied `stream` value, defaulting to `false`. The SDK method always determined the outgoing flag. The HTTP client in the config was a fallback when none was passed directly to `MimoClient`.
 
-Pass the HTTP client directly to `MimoClient`. Run `dart pub add http` to use this helper with an existing backend transport.
+**The v1 API on this branch** removes all three fields and their corresponding constructor parameters. For OpenAI, use `chat` for a single response or `chatStream` for streaming. For Anthropic, use `messages` or `messagesStream`, respectively. Both request types return a fresh map with `stream` set to `false` on every call to `toJson()`. If you build a streaming HTTP request manually, override the flag on that map.
+
+```dart
+final body = request.toJson()..['stream'] = true;
+```
+
+Inject the HTTP client with `MimoClient(config: config, httpClient: transport)`. By default, `dispose()` closes the injected client once. Set `closeHttpClient: false` to keep a shared client open. Run `dart pub add http` to use this helper with an existing backend transport.
 
 ```dart
 import 'package:http/http.dart' as http;

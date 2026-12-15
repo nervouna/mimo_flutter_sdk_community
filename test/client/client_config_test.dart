@@ -12,7 +12,8 @@ void main() {
       expect(config.connectTimeout, const Duration(seconds: 30));
       expect(config.receiveTimeout, const Duration(seconds: 120));
       expect(config.headers, isEmpty);
-      expect(config.httpClient, isNull);
+      expect(config.maxRetries, 0);
+      expect(config.onDiagnostic, isNull);
     });
 
     test('custom values', () {

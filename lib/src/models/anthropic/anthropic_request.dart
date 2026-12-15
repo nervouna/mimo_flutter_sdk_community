@@ -14,8 +14,6 @@ class AnthropicMessagesRequest {
     this.tools,
     this.toolChoice,
     this.thinking,
-    @Deprecated('Use MimoClient.messages or MimoClient.messagesStream instead.')
-    this.stream = false,
     this.stopSequences,
   });
 
@@ -31,20 +29,21 @@ class AnthropicMessagesRequest {
   final List<AnthropicTool>? tools;
   final AnthropicToolChoice? toolChoice;
   final AnthropicThinkingConfig? thinking;
-
-  /// Preserved by [toJson]. The SDK sets the outgoing flag to false for
-  /// `messages` and true for `messagesStream`, regardless of this value.
-  @Deprecated('Use MimoClient.messages or MimoClient.messagesStream instead.')
-  final bool stream;
-
   final List<String>? stopSequences;
 
+  /// Returns a fresh map with `stream` set to false. Use `messages` for a single
+  /// response or `messagesStream` for streaming. When building a streaming body
+  /// manually, set the flag on the returned map.
+  ///
+  /// ```dart
+  /// final body = request.toJson()..['stream'] = true;
+  /// ```
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{
       'model': model,
       'max_tokens': maxTokens,
       'messages': messages.map((m) => m.toJson()).toList(),
-      'stream': stream,
+      'stream': false,
     };
     if (system is String) {
       json['system'] = system;

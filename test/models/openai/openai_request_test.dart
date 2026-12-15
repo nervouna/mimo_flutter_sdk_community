@@ -146,7 +146,7 @@ void main() {
       expect(json['stream'], false);
     });
 
-    test('toJson includes all optional fields including legacy stream', () {
+    test('toJson includes all optional fields and defaults to non-streaming', () {
       final req = OpenAIChatRequest(
         model: 'gpt-4',
         messages: [OpenAIMessage.user('hi')],
@@ -157,7 +157,6 @@ void main() {
         toolChoice: const OpenAIToolChoice.auto(),
         responseFormat: const OpenAIResponseFormat.jsonObject(),
         thinking: const OpenAIThinkingConfig.enabled(),
-        stream: true,
         audio: const OpenAIAudioConfig(format: 'wav', voice: 'alloy'),
         frequencyPenalty: 0.5,
         presencePenalty: 0.3,
@@ -172,7 +171,7 @@ void main() {
       expect(json['tool_choice'], 'auto');
       expect(json['response_format'], {'type': 'json_object'});
       expect(json['thinking'], {'type': 'enabled'});
-      expect(json['stream'], true);
+      expect(json['stream'], isFalse);
       expect(json['audio'], {'format': 'wav', 'voice': 'alloy'});
       expect(json['frequency_penalty'], 0.5);
       expect(json['presence_penalty'], 0.3);

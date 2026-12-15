@@ -28,16 +28,18 @@ void main() {
     });
 
     test('maps V2.6 chat and V2.5 speech models in order', () {
-      expect(MimoModel.values.skip(4).take(4), [
+      expect(MimoModel.values.skip(4).take(5), [
         MimoModel.mimoV26Pro,
         MimoModel.mimoV26Flash,
         MimoModel.mimoV25Tts,
         MimoModel.mimoV26ProUltraSpeed,
+        MimoModel.mimoV25Asr,
       ]);
       expect(MimoModel.mimoV26Pro.id, 'mimo-v2.6-pro');
       expect(MimoModel.mimoV26Flash.id, 'mimo-v2.6-flash');
       expect(MimoModel.mimoV25Tts.id, 'mimo-v2.5-tts');
       expect(MimoModel.mimoV26ProUltraSpeed.id, 'mimo-v2.6-pro-ultraspeed');
+      expect(MimoModel.mimoV25Asr.id, 'mimo-v2.5-asr');
     });
 
     test('model IDs are unique', () {

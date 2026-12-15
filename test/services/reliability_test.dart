@@ -50,18 +50,17 @@ void main() {
         throwsArgumentError);
   });
 
-  test('explicit client wins and is closed only once', () async {
-    final configured = Probe((_) => throw StateError('not selected'));
+  test('injected client is closed only once by default', () async {
     final explicit = Probe((_) async => http.StreamedResponse(
         Stream.value(utf8.encode('data: [DONE]\n\n')), 200));
     final sdk = MimoClient(
-        config: MimoClientConfig(apiKey: 'test', httpClient: configured),
+        config: const MimoClientConfig(apiKey: 'test'),
         httpClient: explicit);
     await sdk.chatStream(chat).drain<void>();
     sdk.dispose();
     sdk.dispose();
     expect(explicit.closes, 1);
-    expect(configured.closes, 0);
+    expect(explicit.requests, hasLength(1));
   });
 
   test('internally created transport always closes exactly once', () {
@@ -89,7 +88,8 @@ void main() {
       closeHttpClient: false,
     );
     final second = MimoClient(
-      config: MimoClientConfig(apiKey: 'test', httpClient: shared),
+      config: const MimoClientConfig(apiKey: 'test'),
+      httpClient: shared,
       closeHttpClient: false,
     );
     final pending = first.chatStream(chat);
@@ -105,47 +105,26 @@ void main() {
     expect(shared.closes, 0);
   });
 
-  test('legacy configured transport is closed by default', () {
-    final configured = Probe((_) => throw StateError('unexpected send'));
-    final sdk = MimoClient(
-      config: MimoClientConfig(apiKey: 'test', httpClient: configured),
-    );
-    sdk.dispose();
-    sdk.dispose();
-    expect(configured.closes, 1);
-  });
-
-  test('methods override legacy stream flags only on the wire', () async {
-    const legacyChat = OpenAIChatRequest(model: 'm', messages: [], stream: true);
-    const legacyMessages = AnthropicMessagesRequest(
-        model: 'm', maxTokens: 8, messages: [], stream: true);
-    final probe = Probe((attempt) async {
-      const replies = [
-        '{"id":"c","object":"chat.completion","created":0,"model":"m","choices":[]}',
-        '',
-        '{"id":"a","type":"message","role":"assistant","model":"m","content":[]}',
-        '',
-      ];
-      return http.StreamedResponse(
-          Stream.value(utf8.encode(replies[attempt - 1])), 200);
-    });
-    final sdk = client(probe);
-    await sdk.chat(legacyChat);
-    await sdk.chatStream(chat).drain<void>();
-    await sdk.messages(legacyMessages);
-    await sdk.messagesStream(messages).drain<void>();
-    expect(legacyChat.stream, isTrue);
-    expect(legacyMessages.stream, isTrue);
-    expect(legacyChat.toJson()['stream'], isTrue);
-    expect(legacyMessages.toJson()['stream'], isTrue);
-    expect(chat.toJson()['stream'], isFalse);
-    expect(messages.toJson()['stream'], isFalse);
-    expect(probe.requests.cast<http.Request>().map((r) => jsonDecode(r.body)), [
-      {...legacyChat.toJson(), 'stream': false},
-      {...chat.toJson(), 'stream': true},
-      {...legacyMessages.toJson(), 'stream': false},
-      {...messages.toJson(), 'stream': true},
-    ]);
+  test('standalone services use and close their own injected clients once',
+      () async {
+    const config = MimoClientConfig(apiKey: 'test');
+    final first = Probe((_) async => http.StreamedResponse(
+        Stream.value(utf8.encode('data: [DONE]\n\n')), 200));
+    final second = Probe((_) async => http.StreamedResponse(
+        Stream.value(utf8.encode('data: {"type":"message_stop"}\n\n')), 200));
+    final openai = OpenAIService(config: config, client: first);
+    final anthropic = AnthropicService(config: config, client: second);
+    await openai.chatStream(chat).drain<void>();
+    openai.dispose();
+    openai.dispose();
+    expect(first.requests.single.url.path, '/v1/chat/completions');
+    expect(first.closes, 1);
+    expect(second.closes, 0);
+    await anthropic.messagesStream(messages).drain<void>();
+    anthropic.dispose();
+    anthropic.dispose();
+    expect(second.requests.single.url.path, '/anthropic/v1/messages');
+    expect(second.closes, 1);
   });
 
   test('header timeout cancels late response without replay', () async {

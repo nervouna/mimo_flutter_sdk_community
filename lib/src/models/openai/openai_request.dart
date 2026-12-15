@@ -13,8 +13,6 @@ class OpenAIChatRequest {
     this.toolChoice,
     this.responseFormat,
     this.thinking,
-    @Deprecated('Use MimoClient.chat or MimoClient.chatStream instead.')
-    this.stream = false,
     this.audio,
     this.frequencyPenalty,
     this.presencePenalty,
@@ -30,22 +28,23 @@ class OpenAIChatRequest {
   final OpenAIToolChoice? toolChoice;
   final OpenAIResponseFormat? responseFormat;
   final OpenAIThinkingConfig? thinking;
-
-  /// Preserved by [toJson]. The SDK sets the outgoing flag to false for
-  /// `chat` and true for `chatStream`, regardless of this value.
-  @Deprecated('Use MimoClient.chat or MimoClient.chatStream instead.')
-  final bool stream;
-
   final OpenAIAudioConfig? audio;
   final double? frequencyPenalty;
   final double? presencePenalty;
   final List<String>? stop;
 
+  /// Returns a fresh map with `stream` set to false. Use `chat` for a single
+  /// response or `chatStream` for streaming. When building a streaming body
+  /// manually, set the flag on the returned map.
+  ///
+  /// ```dart
+  /// final body = request.toJson()..['stream'] = true;
+  /// ```
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{
       'model': model,
       'messages': messages.map((m) => m.toJson()).toList(),
-      'stream': stream,
+      'stream': false,
     };
     if (temperature != null) json['temperature'] = temperature;
     if (topP != null) json['top_p'] = topP;
