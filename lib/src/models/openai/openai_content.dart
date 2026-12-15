@@ -137,7 +137,7 @@ class OpenAIInputAudioContent extends OpenAIMessageContent {
       };
 }
 
-/// Converter for polymorphic content field (String | List<OpenAIMessageContent>).
+/// Converter for polymorphic content field (String | `List<OpenAIMessageContent>`).
 class OpenAIContentConverter {
   const OpenAIContentConverter();
 

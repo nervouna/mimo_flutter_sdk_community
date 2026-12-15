@@ -69,7 +69,7 @@ void main() {
     });
 
     test('tool with name', () {
-      final tc = AnthropicToolChoice.tool('my_fn');
+      const tc = AnthropicToolChoice.tool('my_fn');
       expect(tc.toJson(), {'type': 'tool', 'name': 'my_fn'});
     });
   });

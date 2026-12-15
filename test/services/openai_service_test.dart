@@ -194,7 +194,7 @@ void main() {
 
   group('OpenAIService.chatStream', () {
     test('yields OpenAIChunk events on success', () async {
-      final sseData = 'data: {"id":"c1","object":"chat.completion.chunk","created":0,"model":"m","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}\n\ndata: [DONE]\n\n';
+      const sseData = 'data: {"id":"c1","object":"chat.completion.chunk","created":0,"model":"m","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}\n\ndata: [DONE]\n\n';
       final bytes = Stream<List<int>>.fromIterable([utf8.encode(sseData)]);
 
       when(() => mockClient.send(any())).thenAnswer(
