@@ -8,6 +8,8 @@ import 'package:mimo_flutter_sdk_community/src/models/openai/openai_request.dart
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
+import '../support/post_fixture.dart';
+
 class MockClient extends Mock implements http.Client {}
 
 void main() {
@@ -18,10 +20,12 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Uri.parse('https://example.com'));
+    registerFallbackValue(http.Request('POST', Uri.parse('https://example.com')));
   });
 
   setUp(() {
     mockClient = MockClient();
+    forwardSendToPostFixture(mockClient);
     client = MimoClient(config: config, httpClient: mockClient);
   });
 
@@ -116,10 +120,8 @@ void main() {
     expect(body['audio'], {'voice': 'mimo_default', 'format': 'wav'});
   });
 
-  test('dispose closes both services', () {
-    // We can't easily verify close() was called on the mock since
-    // the services create their own clients, but we can verify
-    // dispose doesn't throw.
+  test('dispose closes injected client once', () {
     client.dispose();
+    verify(() => mockClient.close()).called(1);
   });
 }

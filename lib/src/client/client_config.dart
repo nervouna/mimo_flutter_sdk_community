@@ -10,6 +10,7 @@ class MimoClientConfig {
     this.defaultFormat = MimoApiFormat.openai,
     this.connectTimeout = const Duration(seconds: 30),
     this.receiveTimeout = const Duration(seconds: 120),
+    this.maxRetries = 0,
     this.headers = const {},
     this.httpClient,
   });
@@ -23,11 +24,14 @@ class MimoClientConfig {
   /// Default API format when none is specified.
   final MimoApiFormat defaultFormat;
 
-  /// Timeout for establishing a connection.
+  /// Maximum wait for response headers.
   final Duration connectTimeout;
 
-  /// Timeout for receiving a response.
+  /// Maximum idle interval between response body chunks.
   final Duration receiveTimeout;
+
+  /// Extra attempts on HTTP 429, 502, 503 or 504. Must be nonnegative.
+  final int maxRetries;
 
   /// Additional headers to include in every request.
   final Map<String, String> headers;
