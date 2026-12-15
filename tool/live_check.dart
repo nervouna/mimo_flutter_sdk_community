@@ -49,6 +49,25 @@ Future<void> main() async {
           .whereType<AnthropicTextContent>()
           .any((block) => block.text.trim().isNotEmpty);
     });
+    final request = ResponsesRequest(
+      model: model,
+      input: prompt,
+      reasoningEffort: 'none',
+      maxOutputTokens: 16,
+    );
+    await check('Responses', () async {
+      final reply = await client.responses(request);
+      return reply.outputText.trim().isNotEmpty;
+    });
+    await check('Responses stream', () async {
+      final text = StringBuffer();
+      await for (final event in client.responsesStream(request)) {
+        if (event.type == 'response.output_text.delta') {
+          text.write(event.delta ?? '');
+        }
+      }
+      return text.toString().trim().isNotEmpty;
+    });
     const phrase = '你好世界';
     List<int>? recording;
     await check('TTS', () async {
