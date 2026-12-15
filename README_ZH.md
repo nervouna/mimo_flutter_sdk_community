@@ -1,10 +1,64 @@
-# MiMo Flutter SDK Community
+![靛蓝星空下，青色声波连接代码括号与对话气泡](.github/assets/mimo-community.svg)
 
-[English](README.md)
+# MiMo 社区 SDK · Dart 与 Flutter
 
-基于纯 Dart 的 [小米 MIMO](https://platform.xiaomimimo.com/) 大语言模型 API 客户端。
+[English](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/README.md) · **简体中文**
 
-兼容 **OpenAI** 和 **Anthropic** 两种接口格式，支持流式输出、工具调用、多模态输入、TTS、ASR、思考模式等能力。
+[![pub.dev 版本](https://img.shields.io/pub/v/mimo_flutter_sdk_community?label=pub.dev&color=087f8c)](https://pub.dev/packages/mimo_flutter_sdk_community)
+[![持续集成状态](https://github.com/nervouna/mimo_flutter_sdk_community/actions/workflows/architecture.yml/badge.svg?branch=main)](https://github.com/nervouna/mimo_flutter_sdk_community/actions/workflows/architecture.yml)
+[![支持的 Dart SDK](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpub.dev%2Fapi%2Fpackages%2Fmimo_flutter_sdk_community&query=%24.latest.pubspec.environment.sdk&label=Dart&color=126aa0)](https://dart.dev/get-dart)
+[![许可证](https://img.shields.io/github/license/nervouna/mimo_flutter_sdk_community?color=55516e)](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/LICENSE)
+
+由社区维护的[小米 MiMo](https://platform.xiaomimimo.com/) **非官方** Dart 客户端。支持流式对话、工具调用、语音合成与转写，可使用 Responses API、OpenAI 兼容接口和 Anthropic 兼容接口。
+
+[快速上手](#快速上手) · [模型](#支持的模型) · [API 参考](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [示例](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [更新日志](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [获取帮助](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
+
+## 安装
+
+在 Dart 项目中运行以下命令。
+
+```sh
+dart pub add mimo_flutter_sdk_community
+```
+
+Flutter 项目使用 `flutter pub add mimo_flutter_sdk_community`。如需手动指定版本范围，将以下内容加入 `pubspec.yaml`，再运行 `dart pub get` 或 `flutter pub get`。
+
+```yaml
+dependencies:
+  mimo_flutter_sdk_community: ^0.4.0
+```
+
+## 快速上手
+
+在可信后端将代码保存为 `bin/hello.dart`。设置服务端环境变量 `MIMO_API_KEY` 后，运行 `dart run bin/hello.dart`。示例会发送一次可能收费的请求。**密钥仅保存在服务端。** Flutter 应用应通过后端发起请求，切勿将密钥打包进客户端。
+
+```dart
+import 'dart:io';
+
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
+
+Future<void> main() async {
+  final key = Platform.environment['MIMO_API_KEY']?.trim();
+  if (key == null || key.isEmpty) {
+    throw StateError('Set MIMO_API_KEY before running this example.');
+  }
+
+  final client = MimoClient(config: MimoClientConfig(apiKey: key));
+  try {
+    final response = await client.chat(OpenAIChatRequest(
+      model: MimoModel.mimoV26Flash.id,
+      messages: [OpenAIMessage.user('请用一句话打个招呼。')],
+    ));
+    for (final choice in response.choices) {
+      stdout.writeln(choice.message.content);
+    }
+  } finally {
+    client.dispose();
+  }
+}
+```
+
+可运行示例 · [对话与流式输出](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) · [Responses](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) · [语音合成与识别](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart)
 
 ## 功能特性
 
@@ -37,62 +91,13 @@
 
 从 0.1.0 升级时，建议将 V2 Pro 换成 V2.6 Pro，Omni 或 Flash 换成 V2.6 Flash，语音合成换成 V2.5 TTS。已弃用的枚举保留原有 ID 和索引。请同步更新穷举式 switch 和直接写入的模型 ID。对话请求仍可传字符串，具体功能取决于模型和账号权限。
 
-## 安装
-
-```yaml
-# pubspec.yaml
-dependencies:
-  mimo_flutter_sdk_community: ^0.4.0
-```
-
-```sh
-dart pub get
-```
-
-## 快速上手
-
-请在可信后端运行以下 Dart 示例，通过进程环境变量注入 `MIMO_API_KEY`。Flutter 客户端应通过后端发起请求，切勿将密钥打包进应用。
-
-```dart
-import 'dart:io';
-import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
-
-Future<void> main() async {
-  final client = MimoClient(
-    config: MimoClientConfig(apiKey: Platform.environment['MIMO_API_KEY']!),
-  );
-  try {
-    // 非流式调用
-    final response = await client.chat(OpenAIChatRequest(
-      model: MimoModel.mimoV26Pro.id,
-      messages: [OpenAIMessage.user('你好，你是谁？')],
-    ));
-    print(response.choices.first.message.content);
-
-    // 流式调用
-    await for (final chunk in client.chatStream(OpenAIChatRequest(
-      model: MimoModel.mimoV26Pro.id,
-      messages: [OpenAIMessage.user('讲个故事')],
-    ))) {
-      if (chunk.choices.isEmpty) continue;
-      final delta = chunk.choices.first.delta;
-      if (delta.content != null) {
-        stdout.write(delta.content);
-      }
-    }
-  } finally {
-    client.dispose();
-  }
-}
-```
-
 ## 使用方法
 
 ### Responses API
 
 `ResponsesRequest` 的 `input` 接受字符串或由 JSON 对象组成的输入列表。可通过 `instructions` 指定要求，通过 `tools` 和 `toolChoice` 设置工具调用，或通过 `text` 配置结构化输出。需要对话历史时，请将历史内容放入输入列表。SDK 不支持 `previous_response_id` 和 `background`。
 
-应用中可选择以下一种调用方式。运行 `dart example/responses.dart` 时，[后端示例](example/responses.dart) 会发送两次请求，可能分别计费。缺少 `MIMO_API_KEY` 时会跳过。
+应用中可选择以下一种调用方式。运行 `dart example/responses.dart` 时，[后端示例](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) 会发送两次请求，可能分别计费。缺少 `MIMO_API_KEY` 时会跳过。
 
 ```dart
 final request = ResponsesRequest(
@@ -368,10 +373,18 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 ## 环境要求
 
 - Dart SDK >= 3.0.0
-- 有效的 Xiaomi MIMO API key，前往 [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) 获取
+- 有效的 Xiaomi MiMo API key，前往 [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) 获取
 
 CI 在 Dart 3.0.0 和稳定版上运行测试。稳定版任务还会执行静态分析和导入边界检查，并将 `lib/` 的 LCOV 覆盖率报告上传为 GitHub Actions 构件。
 
+## 社区
+
+- [获取帮助](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md) · [报告缺陷](https://github.com/nervouna/mimo_flutter_sdk_community/issues/new?template=bug_report.yml) · [提出功能建议](https://github.com/nervouna/mimo_flutter_sdk_community/issues/new?template=feature_request.yml)
+- [贡献指南](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CONTRIBUTING.md) · [行为准则](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CODE_OF_CONDUCT.md)
+- [安全政策](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SECURITY.md) · [私下报告安全漏洞](https://github.com/nervouna/mimo_flutter_sdk_community/security/advisories/new)
+
+提交公开反馈前，请移除密钥、私密请求内容、录音及转写文本。
+
 ## 许可证
 
-[WTFPL](LICENSE)
+[WTFPL](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/LICENSE)

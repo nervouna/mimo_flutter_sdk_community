@@ -1,10 +1,64 @@
-# MiMo Flutter SDK Community
+![A turquoise sound wave connects code brackets to speech bubbles on an indigo sky](.github/assets/mimo-community.svg)
 
-[中文文档](README_ZH.md)
+# MiMo Community SDK for Dart and Flutter
 
-Pure Dart client for the [Xiaomi MIMO](https://platform.xiaomimimo.com/) large language model API.
+**English** · [简体中文](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/README_ZH.md)
 
-Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, streaming, tool use, multimodal inputs, TTS, ASR, and thinking mode.
+[![Version on pub.dev](https://img.shields.io/pub/v/mimo_flutter_sdk_community?label=pub.dev&color=087f8c)](https://pub.dev/packages/mimo_flutter_sdk_community)
+[![CI status](https://github.com/nervouna/mimo_flutter_sdk_community/actions/workflows/architecture.yml/badge.svg?branch=main)](https://github.com/nervouna/mimo_flutter_sdk_community/actions/workflows/architecture.yml)
+[![Supported Dart SDK](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpub.dev%2Fapi%2Fpackages%2Fmimo_flutter_sdk_community&query=%24.latest.pubspec.environment.sdk&label=Dart&color=126aa0)](https://dart.dev/get-dart)
+[![License](https://img.shields.io/github/license/nervouna/mimo_flutter_sdk_community?color=55516e)](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/LICENSE)
+
+An **unofficial**, community-maintained Dart client for [Xiaomi MiMo](https://platform.xiaomimimo.com/). Stream chat replies, call tools, synthesize speech or transcribe audio. Use the Responses API or the OpenAI-compatible and Anthropic-compatible endpoints.
+
+[Quick start](#quick-start) · [Models](#supported-models) · [API reference](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [Examples](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [Changelog](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [Support](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
+
+## Installation
+
+In a Dart project, run the following command.
+
+```sh
+dart pub add mimo_flutter_sdk_community
+```
+
+For a Flutter project, use `flutter pub add mimo_flutter_sdk_community`. To set the version constraint manually, add this to `pubspec.yaml` and run `dart pub get` or `flutter pub get`.
+
+```yaml
+dependencies:
+  mimo_flutter_sdk_community: ^0.4.0
+```
+
+## Quick start
+
+Save this as `bin/hello.dart` on a trusted backend. Set `MIMO_API_KEY` in the server environment and run `dart run bin/hello.dart`. This makes one potentially billable request. **Keep the key on the server.** Route Flutter requests through your backend and never embed the key in a client build.
+
+```dart
+import 'dart:io';
+
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
+
+Future<void> main() async {
+  final key = Platform.environment['MIMO_API_KEY']?.trim();
+  if (key == null || key.isEmpty) {
+    throw StateError('Set MIMO_API_KEY before running this example.');
+  }
+
+  final client = MimoClient(config: MimoClientConfig(apiKey: key));
+  try {
+    final response = await client.chat(OpenAIChatRequest(
+      model: MimoModel.mimoV26Flash.id,
+      messages: [OpenAIMessage.user('Say hello in two words.')],
+    ));
+    for (final choice in response.choices) {
+      stdout.writeln(choice.message.content);
+    }
+  } finally {
+    client.dispose();
+  }
+}
+```
+
+Runnable examples · [Chat and streaming](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) · [Responses](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) · [Speech synthesis and recognition](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart)
 
 ## Features
 
@@ -37,62 +91,13 @@ Upgrading from 0.2.0? Add `MimoModel.mimoV25Asr` to exhaustive switches. Existin
 
 When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash, and V2.5 TTS for speech. The deprecated constants retain their original IDs and indices. Update exhaustive switches and any literal model IDs. Chat requests still accept strings. Feature availability depends on the model and account.
 
-## Installation
-
-```yaml
-# pubspec.yaml
-dependencies:
-  mimo_flutter_sdk_community: ^0.4.0
-```
-
-```sh
-dart pub get
-```
-
-## Quick start
-
-Run this Dart example on a trusted backend. Supply `MIMO_API_KEY` through the process environment. Never embed a provider key in a Flutter app. Route app requests through your backend.
-
-```dart
-import 'dart:io';
-import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
-
-Future<void> main() async {
-  final client = MimoClient(
-    config: MimoClientConfig(apiKey: Platform.environment['MIMO_API_KEY']!),
-  );
-  try {
-    // Non-streaming
-    final response = await client.chat(OpenAIChatRequest(
-      model: MimoModel.mimoV26Pro.id,
-      messages: [OpenAIMessage.user('Hello, who are you?')],
-    ));
-    print(response.choices.first.message.content);
-
-    // Streaming
-    await for (final chunk in client.chatStream(OpenAIChatRequest(
-      model: MimoModel.mimoV26Pro.id,
-      messages: [OpenAIMessage.user('Tell me a story')],
-    ))) {
-      if (chunk.choices.isEmpty) continue;
-      final delta = chunk.choices.first.delta;
-      if (delta.content != null) {
-        stdout.write(delta.content);
-      }
-    }
-  } finally {
-    client.dispose();
-  }
-}
-```
-
 ## Usage
 
 ### Responses API
 
 Use `ResponsesRequest` with a string or a list of JSON input items. Add `instructions` to guide the model, `tools` and `toolChoice` for tool calls, or `text` to configure structured output. Include the conversation history in the input when needed. The SDK does not support `previous_response_id` or `background`.
 
-Choose one of these two calls in your application. Running [the backend example](example/responses.dart) with `dart example/responses.dart` sends both requests and may incur two charges. It skips when `MIMO_API_KEY` is missing.
+Choose one of these two calls in your application. Running [the backend example](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) with `dart example/responses.dart` sends both requests and may incur two charges. It skips when `MIMO_API_KEY` is missing.
 
 ```dart
 final request = ResponsesRequest(
@@ -368,10 +373,18 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 ## Requirements
 
 - Dart SDK >= 3.0.0
-- A valid Xiaomi MIMO API key from [platform.xiaomimimo.com](https://platform.xiaomimimo.com/)
+- A valid Xiaomi MiMo API key from [platform.xiaomimimo.com](https://platform.xiaomimimo.com/)
 
 CI runs the tests on Dart 3.0.0 and stable. The stable job also checks static analysis and import boundaries, then uploads LCOV coverage for `lib/` as a GitHub Actions artifact.
 
+## Community
+
+- [Get help](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md) · [Report a bug](https://github.com/nervouna/mimo_flutter_sdk_community/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/nervouna/mimo_flutter_sdk_community/issues/new?template=feature_request.yml)
+- [Contributing](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CONTRIBUTING.md) · [Code of conduct](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CODE_OF_CONDUCT.md)
+- [Security policy](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SECURITY.md) · [Report a vulnerability privately](https://github.com/nervouna/mimo_flutter_sdk_community/security/advisories/new)
+
+Remove keys, private payloads, recordings and transcripts before sharing a public report.
+
 ## License
 
-[WTFPL](LICENSE)
+[WTFPL](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/LICENSE)
