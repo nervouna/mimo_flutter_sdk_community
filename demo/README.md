@@ -47,7 +47,7 @@ use. Press Ctrl+C in both terminals when finished.
    recording for transcription immediately, automatically after 60 seconds.
    The app records mono 16 kHz PCM WAV. You can also upload WAV or MP3 up
    to 5 MiB. Edit the sample transcript before sending it as a message.
-4. Select **Play reply** on a reply of up to 1,000 UTF-16 code units.
+4. Select **Play demo chime** on a reply of up to 1,000 UTF-16 code units.
    Offline speech returns a two-note WAV chime.
 
 ## History and optional live requests
@@ -114,7 +114,7 @@ flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=7357 --n
 3. 选择 **Record voice** 并允许使用麦克风。录音最长 60 秒，停止后立即提交转写。
    录音格式为单声道 16 kHz PCM WAV，也可上传不超过 5 MiB 的 WAV 或 MP3。
    可编辑示例转写内容后再作为消息发送。
-4. 对不超过 1,000 个 UTF-16 代码单元的回复选择 **Play reply**，
+4. 对不超过 1,000 个 UTF-16 代码单元的回复选择 **Play demo chime**，
    离线模式会播放包含两个音符的 WAV 提示音。
 
 ### 历史记录与可选在线模式
