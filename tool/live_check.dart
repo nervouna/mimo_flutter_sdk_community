@@ -49,11 +49,23 @@ Future<void> main() async {
           .whereType<AnthropicTextContent>()
           .any((block) => block.text.trim().isNotEmpty);
     });
+    const phrase = '你好世界';
+    List<int>? recording;
     await check('TTS', () async {
-      final bytes = await client.tts(input: '你好');
-      return bytes.length > 44 &&
-          String.fromCharCodes(bytes, 0, 4) == 'RIFF' &&
-          String.fromCharCodes(bytes, 8, 12) == 'WAVE';
+      final bytes = await client.tts(input: phrase, instructions: '请清晰朗读');
+      if (bytes.length <= 44 ||
+          String.fromCharCodes(bytes, 0, 4) != 'RIFF' ||
+          String.fromCharCodes(bytes, 8, 12) != 'WAVE') {
+        return false;
+      }
+      recording = bytes;
+      return true;
+    });
+    await check('ASR', () async {
+      final audio = recording;
+      if (audio == null) return false;
+      final text = await client.transcribe(audio: audio, language: AsrLanguage.zh);
+      return text.replaceAll(RegExp(r'[\s\p{P}]', unicode: true), '') == phrase;
     });
   } finally {
     client.dispose();
