@@ -22,13 +22,13 @@ import 'client_config.dart';
 ///
 /// // OpenAI format
 /// final response = await client.chat(OpenAIChatRequest(
-///   model: 'mimo-v2.5-pro',
+///   model: 'mimo-v2.6-pro',
 ///   messages: [OpenAIMessage.user('Hello')],
 /// ));
 ///
 /// // Anthropic format
 /// final response = await client.messages(AnthropicMessagesRequest(
-///   model: 'mimo-v2.5-pro',
+///   model: 'mimo-v2.6-pro',
 ///   maxTokens: 1024,
 ///   messages: [AnthropicMessage.user('Hello')],
 /// ));

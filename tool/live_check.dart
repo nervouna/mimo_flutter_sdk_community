@@ -25,7 +25,7 @@ Future<void> main() async {
   final client = MimoClient(
     config: MimoClientConfig(apiKey: key, baseUrl: uri.origin),
   );
-  final model = MimoModel.mimoV25.id;
+  const model = 'mimo-v2.6-flash';
   const prompt = 'Reply OK.';
   try {
     await check('OpenAI', () async {
