@@ -1,0 +1,6 @@
+# Keep the standalone package independent of the SDK's dev dependencies.
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    avoid_print: true
