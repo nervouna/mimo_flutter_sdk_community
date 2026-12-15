@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
@@ -10,6 +11,7 @@ import '../models/common.dart';
 import '../models/openai/openai_chunk.dart';
 import '../models/openai/openai_request.dart';
 import '../models/openai/openai_response.dart';
+import '../models/openai/openai_tool.dart';
 import '../models/openai/responses.dart';
 import '../services/anthropic_service.dart';
 import '../services/mimo_http.dart';
@@ -18,6 +20,7 @@ import '../services/responses_service.dart';
 import 'client_config.dart';
 
 part 'chat_session.dart';
+part 'generate_object.dart';
 
 /// Unified client for the Xiaomi MIMO LLM API.
 ///
@@ -162,6 +165,40 @@ class MimoClient {
         ));
   }
 
+  /// Requests one JSON object with the defaults and validation of [generateText].
+  /// A separate system message requests JSON, preserving [system] and [prompt].
+  ///
+  /// Choice zero must be an assistant message without a nonblank refusal
+  /// or tool calls. Missing, truncated, fenced, malformed or non-object text in
+  /// choice zero throws [MimoInvalidResponseException] without response text.
+  /// Calls [fromJson] exactly once on a valid object. Errors from [chat] and
+  /// [fromJson] propagate unchanged.
+  ///
+  /// ```dart
+  /// final city = await client.generateObject<String>(
+  ///   prompt: 'Give the capital of Japan in a field named city.',
+  ///   fromJson: (json) => json['city'] as String,
+  /// );
+  /// ```
+  Future<T> generateObject<T>({
+    required String prompt,
+    required T Function(Map<String, dynamic>) fromJson,
+    String? model,
+    String? system,
+    double? temperature,
+    int? maxCompletionTokens,
+  }) async {
+    final response = await chat(_textRequest(
+      prompt,
+      model: model,
+      system: system,
+      temperature: temperature,
+      maxCompletionTokens: maxCompletionTokens,
+      jsonObject: true,
+    ));
+    return fromJson(_parseObject(response));
+  }
+
   /// Streams plain text fragments from choice zero with the same options
   /// and defaults as [generateText]. Blank prompts or model IDs throw
   /// [ArgumentError] immediately. A text-free response emits no fragments.
@@ -190,6 +227,7 @@ class MimoClient {
   OpenAIChatRequest _textRequest(
     String prompt, {
     List<OpenAIMessage> history = const [],
+    bool jsonObject = false,
     required String? model,
     required String? system,
     required double? temperature,
@@ -203,9 +241,12 @@ class MimoClient {
       model: model ?? MimoModel.mimoV26Flash.id,
       messages: [
         if (system != null) OpenAIMessage.system(system),
+        if (jsonObject) OpenAIMessage.system('Return exactly one JSON object.'),
         ...history,
         OpenAIMessage.user(prompt),
       ],
+      responseFormat:
+          jsonObject ? const OpenAIResponseFormat.jsonObject() : null,
       temperature: temperature,
       maxCompletionTokens: maxCompletionTokens,
     );
@@ -279,7 +320,8 @@ class MimoClient {
   }
 
   /// Streaming messages completion (Anthropic format).
-  Stream<AnthropicStreamEvent> messagesStream(AnthropicMessagesRequest request) {
+  Stream<AnthropicStreamEvent> messagesStream(
+      AnthropicMessagesRequest request) {
     return _anthropicService.messagesStream(request);
   }
 
