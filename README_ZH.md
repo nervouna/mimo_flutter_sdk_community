@@ -25,7 +25,7 @@ dart pub add mimo_flutter_sdk_community
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.5.0
+  mimo_flutter_sdk_community: ^0.6.0
 ```
 
 ## 快速上手
@@ -66,7 +66,8 @@ Future<void> main() async {
 |---|---|---|
 | 单次提问 | `generateText` | [mimo_flutter_sdk_community_example.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) |
 | 对话历史与用量 | `chat` | [chat.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/chat.dart) |
-| 逐段输出 | `streamText` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) |
+| 逐段输出或汇总回复 | `streamText` / `collect()` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) `--collect` |
+| 两轮对话（可能计费两次） | `startChat` | [conversation.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/conversation.dart) `--cancel` |
 | 描述本地 PNG（必须指定路径） | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
 | 检查工具调用 | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
 | 推理 | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
@@ -128,6 +129,28 @@ await for (final part in client.streamText('Count from one to five.')) {
 ```
 
 如需携带历史消息，可构造 `OpenAIChatRequest`，从 `client.chat(request)` 读取可空的 `response.text`，或遍历 `client.chatStream(request).textDeltas()`。两者只取索引 0 的文本，跳过推理、工具和用量信息。没有纯文本时，`generateText` 抛出 `MimoInvalidResponseException`，文本流不输出片段。工具调用请读取原始分块，需要类型化内容块时可选 Anthropic Messages。
+
+### 从 0.5.0 升级到 0.6.0
+
+将依赖更新为 `^0.6.0` 并运行 `dart pub get`。自行管理历史时可继续使用 `client.chatStream(request)`。它返回原始分块，不保存对话。需要完整回复时，用 `final reply = await client.chatStream(request).collect();` 一次性读取所有选项、工具调用、推理和末尾的用量。请检查各选项的 `finishReason`，达到令牌上限时仍可能返回结果。若要边显示边汇总，请在同一次监听中将每个分块传给 `OpenAIChatAccumulator.add`，正常结束后调用一次 `finish()`。
+
+### 保存和恢复多轮对话
+
+在可信后端运行 `dart example/conversation.dart`。两轮请求都可能计费。加上 `--cancel` 可在收到首段文本后取消第二轮，已发送的请求仍可能计费。以下代码使用 `dart:convert`，在内存中模拟保存和恢复。
+
+```dart
+final chat = client.startChat(maxHistoryTurns: 2);
+await chat.sendMessage('Name a planet with rings.');
+final saved = jsonEncode(chat.exportHistory());
+final resumed = client.startChat(maxHistoryTurns: 2)
+  ..restoreHistory(jsonDecode(saved));
+```
+
+每个会话只在内存中保存历史。每次请求都会重发保留的消息，增加令牌用量。`maxHistoryTurns` 按用户和助手消息对淘汰最早的轮次，默认不限轮数。`history` 是只读快照。导出数据包含私密推理，切勿记录或展示，持久化时请加密并按用户隔离。恢复时重新设置系统提示和选项。消息角色或文本无效时，原历史保持不变。空闲时可用 `clear()` 清空会话。
+
+`resumed.sendMessageStream(prompt)` 仅输出选项 0 的文本，只能监听一次。界面先显示临时文本，正常结束后再用 `resumed.history` 更新正式记录。两种发送方式都要求选项 0 包含非空白助手文本且 `finish_reason` 为 `stop`。达到令牌上限（`length`）会抛出 `MimoInvalidResponseException`，即使已显示部分文本也不会提交本轮。
+
+停止按钮可在流结束前调用 `await subscription.cancel()`，其中 `subscription` 由 `listen` 返回。使用 `await for` 时也可用 `break`。取消或出错后丢弃临时文本，本轮问答均不写入历史。先等待完成或取消，再发送下一条消息、清空、恢复或释放客户端。
 
 ### 工具参数
 

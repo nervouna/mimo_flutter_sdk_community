@@ -25,7 +25,7 @@ Alternatively, add this dependency to your project’s `pubspec.yaml` and run `d
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.5.0
+  mimo_flutter_sdk_community: ^0.6.0
 ```
 
 ## Quick start
@@ -66,7 +66,8 @@ From the repository root, run `dart example/chat.dart` or substitute a file belo
 |---|---|---|
 | One prompt | `generateText` | [mimo_flutter_sdk_community_example.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) |
 | History and usage | `chat` | [chat.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/chat.dart) |
-| Incremental text | `streamText` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) |
+| Live text or full reply | `streamText` / `collect()` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) `--collect` |
+| Two turns (two potentially billable requests) | `startChat` | [conversation.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/conversation.dart) `--cancel` |
 | Describe a local PNG (path required) | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
 | Inspect tool calls | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
 | Reasoning | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
@@ -128,6 +129,28 @@ await for (final part in client.streamText('Count from one to five.')) {
 ```
 
 For an `OpenAIChatRequest` with history, read nullable `response.text` from `client.chat(request)` or iterate `client.chatStream(request).textDeltas()`. Both select choice index 0 and omit reasoning, tools and usage. With no plain text, `generateText` throws `MimoInvalidResponseException` and the text stream emits nothing. Use raw chunks for tools, or Anthropic Messages for typed content blocks.
+
+### Upgrading from 0.5.0 to 0.6.0
+
+Set the dependency to `^0.6.0` and run `dart pub get`. If you manage history yourself, keep using `client.chatStream(request)`. It emits raw chunks and saves no turns. For a full reply, use `final reply = await client.chatStream(request).collect();` to consume all choices, tool calls, reasoning and trailing usage in one pass. Check each choice’s `finishReason` since collection can return token-limited output. For live text and a full reply, feed every chunk to `OpenAIChatAccumulator.add` in the same listener and call `finish()` once after normal completion.
+
+### Saving and resuming a conversation
+
+Run `dart example/conversation.dart` on a trusted backend. Both requests may be billed. Add `--cancel` to cancel the second turn after its first delta. Cancellation may still incur charges. This excerpt uses `dart:convert` to simulate storage in memory.
+
+```dart
+final chat = client.startChat(maxHistoryTurns: 2);
+await chat.sendMessage('Name a planet with rings.');
+final saved = jsonEncode(chat.exportHistory());
+final resumed = client.startChat(maxHistoryTurns: 2)
+  ..restoreHistory(jsonDecode(saved));
+```
+
+Each session holds history in memory and resends retained messages on every turn, increasing token usage. `maxHistoryTurns` evicts the oldest user/assistant pairs. The default is unbounded. `history` is a read-only snapshot. Exports include private reasoning. Never log or display them. Encrypt persisted copies and isolate them by user. Reapply the system prompt and options when restoring. Invalid roles or text leave existing history intact. Use `clear()` while idle to forget the session’s turns.
+
+`resumed.sendMessageStream(prompt)` emits only choice 0 text. Listen once. Render deltas as a provisional UI preview and refresh the transcript from `resumed.history` only after successful completion. Both send methods require nonblank assistant text at choice 0 and `finish_reason: stop`. Hitting the token limit (`length`) throws `MimoInvalidResponseException` and commits neither message, even after visible output.
+
+For a Stop button, call `await subscription.cancel()` on the subscription returned by `listen` before completion, or use `break` in an `await for` loop. On cancellation or error, discard the preview. History stays unchanged. Finish or cancel before sending again, clearing, restoring or disposing the client.
 
 ### Tool arguments
 

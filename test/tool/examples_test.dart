@@ -18,6 +18,7 @@ void main() {
           'mimo_flutter_sdk_community_example.dart',
           'chat.dart',
           'streaming.dart',
+          'conversation.dart',
           'vision.dart',
           'tools.dart',
           'thinking.dart',
