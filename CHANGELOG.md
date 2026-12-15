@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15
+
+### Added
+
+- Collect a chat stream into an `OpenAIChatResponse` with `collect()`, including
+  tool calls, reasoning, single-choice audio and trailing usage. Use
+  `OpenAIChatAccumulator` to process live deltas in the same pass.
+- Use `client.startChat(maxHistoryTurns: 2)` for bounded text conversations.
+  Send with `sendMessage` or `sendMessageStream` and resume with
+  `exportHistory` and `restoreHistory`. Protect exports containing reasoning.
+  Cancelled, failed and token-limited turns leave history unchanged.
+
+### Migration
+
+- Update the dependency to `^0.6.0` and run `dart pub get`. Keep `chatStream`
+  for raw chunks and manual history. When switching to a session, send only
+  the new prompt and treat streamed text as provisional until success.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
