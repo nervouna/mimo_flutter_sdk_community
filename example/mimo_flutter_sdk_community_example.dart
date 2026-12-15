@@ -43,7 +43,7 @@ Future<void> openaiChat(MimoClient client) async {
 
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [
         OpenAIMessage.system('你是一个简洁的助手。'),
         OpenAIMessage.user('用一句话介绍自己'),
@@ -65,7 +65,7 @@ Future<void> openaiStreamChat(MimoClient client) async {
 
   final stream = client.chatStream(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [OpenAIMessage.user('数 1 到 5，每个数一行')],
       maxCompletionTokens: 64,
     ),
@@ -88,7 +88,7 @@ Future<void> anthropicChat(MimoClient client) async {
 
   final response = await client.messages(
     AnthropicMessagesRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       maxTokens: 256,
       system: '你是一个简洁的助手。',
       messages: [AnthropicMessage.user('用一句话介绍自己')],
@@ -108,7 +108,7 @@ Future<void> anthropicStreamChat(MimoClient client) async {
 
   final stream = client.messagesStream(
     AnthropicMessagesRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       maxTokens: 64,
       messages: [AnthropicMessage.user('数 1 到 5，每个数一行')],
     ),
@@ -132,7 +132,7 @@ Future<void> openaiToolUse(MimoClient client) async {
 
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [OpenAIMessage.user('北京今天天气怎么样？')],
       tools: [
         OpenAITool.function(
@@ -169,7 +169,7 @@ Future<void> openaiWebSearch(MimoClient client) async {
 
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [OpenAIMessage.user('今天有什么重要新闻？')],
       tools: [OpenAITool.webSearch()],
       maxCompletionTokens: 512,
@@ -187,7 +187,7 @@ Future<void> openaiMultimodal(MimoClient client) async {
   // Image URL
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Omni.id,
+      model: MimoModel.mimoV25.id,
       messages: [
         OpenAIMessage.userContent([
           OpenAIMessageContent.text('描述这张图片'),
@@ -204,7 +204,7 @@ Future<void> openaiMultimodal(MimoClient client) async {
   // final base64Data = base64Encode(await File('photo.png').readAsBytes());
   // final response2 = await client.chat(
   //   OpenAIChatRequest(
-  //     model: MimoModel.mimoV2Omni.id,
+  //     model: MimoModel.mimoV25.id,
   //     messages: [
   //       OpenAIMessage.userContent([
   //         OpenAIMessageContent.text('描述这张图片'),
@@ -238,7 +238,7 @@ Future<void> openaiThinking(MimoClient client) async {
 
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [OpenAIMessage.user('25 * 47 等于多少？请逐步推理。')],
       thinking: const OpenAIThinkingConfig.enabled(),
       maxCompletionTokens: 1024,
@@ -259,7 +259,7 @@ Future<void> anthropicThinking(MimoClient client) async {
 
   final response = await client.messages(
     AnthropicMessagesRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       maxTokens: 2048,
       messages: [AnthropicMessage.user('25 * 47 等于多少？请逐步推理。')],
       thinking: const AnthropicThinkingConfig.enabled(budgetTokens: 1024),
@@ -282,7 +282,7 @@ Future<void> anthropicToolUse(MimoClient client) async {
 
   final response = await client.messages(
     AnthropicMessagesRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       maxTokens: 256,
       messages: [AnthropicMessage.user('北京今天天气怎么样？')],
       tools: [
@@ -318,7 +318,7 @@ Future<void> openaiStructuredOutput(MimoClient client) async {
 
   final response = await client.chat(
     OpenAIChatRequest(
-      model: MimoModel.mimoV2Pro.id,
+      model: MimoModel.mimoV25Pro.id,
       messages: [
         OpenAIMessage.user(
           '列出 3 种编程语言。返回 JSON: '
