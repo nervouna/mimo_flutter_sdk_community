@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mimo_flutter_sdk_community/src/client/client_config.dart';
 import 'package:mimo_flutter_sdk_community/src/errors/mimo_exception.dart';
+import 'package:mimo_flutter_sdk_community/src/models/common.dart';
 import 'package:mimo_flutter_sdk_community/src/models/openai/openai_chunk.dart';
 import 'package:mimo_flutter_sdk_community/src/models/openai/openai_request.dart';
 import 'package:mimo_flutter_sdk_community/src/models/openai/openai_response.dart';
@@ -18,7 +19,10 @@ void main() {
   late MockClient mockClient;
   late OpenAIService service;
 
-  const config = MimoClientConfig(apiKey: 'test-key');
+  const config = MimoClientConfig(
+    apiKey: 'test-key',
+    defaultFormat: MimoApiFormat.anthropic,
+  );
 
   setUpAll(() {
     registerFallbackValue(Uri.parse('https://example.com'));
@@ -71,7 +75,7 @@ void main() {
 
       verify(() => mockClient.post(
             Uri.parse('https://api.xiaomimimo.com/v1/chat/completions'),
-            headers: any(named: 'headers'),
+            headers: config.buildHeaders(format: MimoApiFormat.openai),
             body: any(named: 'body'),
           )).called(1);
     });
@@ -201,6 +205,10 @@ void main() {
       expect(chunks, hasLength(1));
       expect(chunks[0], isA<OpenAIChunk>());
       expect(chunks[0].id, 'c1');
+      final sent = verify(() => mockClient.send(captureAny())).captured.single
+          as http.Request;
+      expect(sent.headers['api-key'], 'test-key');
+      expect(sent.headers.containsKey('x-api-key'), isFalse);
     });
 
     test('throws on non-200 status', () async {
@@ -228,64 +236,64 @@ void main() {
   });
 
   group('OpenAIService.tts', () {
-    test('returns audio bytes on success', () async {
-      final audioBytes = [1, 2, 3, 4, 5];
+    const model = 'mimo-v2.5-tts';
 
-      when(() => mockClient.post(
-            any(),
-            headers: any(named: 'headers'),
-            body: any(named: 'body'),
-          )).thenAnswer(
-        (_) async => http.Response.bytes(audioBytes, 200),
-      );
+    void respond(String body, [int status = 200]) {
+      when(() => mockClient.post(any(),
+              headers: any(named: 'headers'), body: any(named: 'body')))
+          .thenAnswer((_) async => http.Response(body, status));
+    }
 
+    test('posts assistant text and decodes chat audio', () async {
+      respond('{"choices":[{"message":{"audio":{"data":"AQIDBAU="}}}]}');
       final result = await service.tts(
-        model: 'mimo-v2-tts',
-        input: 'Hello',
-      );
-      expect(result, audioBytes);
-    });
-
-    test('throws on non-200 status', () async {
-      when(() => mockClient.post(
-            any(),
-            headers: any(named: 'headers'),
-            body: any(named: 'body'),
-          )).thenAnswer(
-        (_) async => http.Response('Bad request', 400),
-      );
-
-      expect(
-        () => service.tts(model: 'mimo-v2-tts', input: 'Hello'),
-        throwsA(isA<MimoApiException>()),
-      );
-    });
-
-    test('sends correct body', () async {
-      when(() => mockClient.post(
-            any(),
-            headers: any(named: 'headers'),
-            body: any(named: 'body'),
-          )).thenAnswer(
-        (_) async => http.Response.bytes([], 200),
-      );
-
-      await service.tts(
-        model: 'mimo-v2-tts',
-        input: 'Hello world',
+        model: model,
+        input: '你好',
         voice: 'default_zh',
         format: 'pcm16',
       );
+      expect(result, [1, 2, 3, 4, 5]);
+      final captured = verify(() => mockClient.post(
+            Uri.parse('https://api.xiaomimimo.com/v1/chat/completions'),
+            headers: config.buildHeaders(format: MimoApiFormat.openai),
+            body: captureAny(named: 'body'),
+          )).captured.single as String;
+      expect(jsonDecode(captured), {
+        'model': model,
+        'messages': [
+          {'role': 'assistant', 'content': '你好'},
+        ],
+        'audio': {'format': 'pcm16', 'voice': 'default_zh'},
+      });
+    });
 
-      final captured =
-          verify(() => mockClient.post(any(),
-              headers: any(named: 'headers'),
-              body: captureAny(named: 'body'))).captured.single as String;
-      final body = jsonDecode(captured) as Map<String, dynamic>;
-      expect(body['model'], 'mimo-v2-tts');
-      expect(body['input'], 'Hello world');
-      expect(body['voice'], 'default_zh');
-      expect(body['response_format'], 'pcm16');
+    for (final body in [
+      'invalid JSON',
+      '{"choices":[]}',
+      '{"choices":[{"message":{}}]}',
+      '{"choices":[{"message":{"audio":{"data":42}}}]}',
+      '{"choices":[{"message":{"audio":{"data":""}}}]}',
+      '{"choices":[{"message":{"audio":{"data":"!!"}}}]}',
+    ]) {
+      test('rejects invalid audio response $body', () async {
+        respond(body);
+        await expectLater(service.tts(model: model, input: 'Hi'),
+            throwsA(isA<MimoException>()));
+      });
+    }
+
+    test('maps API errors', () async {
+      respond('Bad request', 400);
+      await expectLater(service.tts(model: model, input: 'Hi'),
+          throwsA(isA<MimoApiException>()));
+    });
+
+    test('maps network errors', () async {
+      when(() => mockClient.post(any(),
+              headers: any(named: 'headers'), body: any(named: 'body')))
+          .thenThrow(http.ClientException('offline'));
+      await expectLater(service.tts(model: model, input: 'Hi'),
+          throwsA(isA<MimoNetworkException>()));
     });
   });
 }
