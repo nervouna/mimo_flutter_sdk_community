@@ -4,8 +4,8 @@ import 'anthropic_response.dart';
 
 /// Anthropic streaming event types.
 ///
-/// The Anthropic API sends named SSE events during streaming.
-/// This sealed class represents all possible event types.
+/// Match content updates by block index. Unrecognized event types are
+/// retained as [AnthropicUnknownEvent].
 sealed class AnthropicStreamEvent {
   const AnthropicStreamEvent();
 
@@ -64,6 +64,9 @@ class AnthropicMessageDeltaEvent extends AnthropicStreamEvent {
   String get type => 'message_delta';
 
   final AnthropicMessageDelta delta;
+
+  /// Counts for this event, or null when omitted. When tracking usage,
+  /// keep earlier counts for any fields absent from this update.
   final AnthropicUsage? usage;
 
   factory AnthropicMessageDeltaEvent.fromJson(Map<String, dynamic> json) {
@@ -82,7 +85,10 @@ class AnthropicMessageDeltaEvent extends AnthropicStreamEvent {
 class AnthropicMessageDelta {
   const AnthropicMessageDelta({this.stopReason, this.stopSequence});
 
+  /// Raw reason when supplied. Inspect `max_tokens` for truncated output.
   final String? stopReason;
+
+  /// Matched stop string if the event supplies one.
   final String? stopSequence;
 
   factory AnthropicMessageDelta.fromJson(Map<String, dynamic> json) {
@@ -139,7 +145,11 @@ class AnthropicContentBlockDeltaEvent extends AnthropicStreamEvent {
   @override
   String get type => 'content_block_delta';
 
+  /// Associates this update with the corresponding block start and stop.
   final int index;
+
+  /// Append fragments by block index and type. Only [AnthropicTextDelta]
+  /// contributes plain reply text.
   final AnthropicContentDelta delta;
 
   factory AnthropicContentBlockDeltaEvent.fromJson(
@@ -178,7 +188,7 @@ sealed class AnthropicContentDelta {
   }
 }
 
-/// Text delta.
+/// A text fragment to append verbatim, including whitespace.
 class AnthropicTextDelta extends AnthropicContentDelta {
   const AnthropicTextDelta(this.text);
 
@@ -208,7 +218,9 @@ class AnthropicSignatureDelta extends AnthropicContentDelta {
   final String signature;
 }
 
-/// Input JSON delta (tool use input streaming).
+/// Part of a tool's input. Concatenate [partialJson] fragments in order
+/// within one block. Decode and validate the complete object after the
+/// block ends, before considering any tool execution.
 class AnthropicInputJsonDelta extends AnthropicContentDelta {
   const AnthropicInputJsonDelta(this.partialJson);
 

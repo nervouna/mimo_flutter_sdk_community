@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-15
+
+### Stable API
+
+- The public exports of `package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart`
+  now follow semantic versioning, including the advanced services. The SDK
+  remains pure Dart 3. The Flutter demo and its backend stay separate.
+- See the [upgrade guide](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION.md)
+  ([简体中文](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION_ZH.md))
+  for changes since 0.4.0 and the shorter path from 0.8.0.
+
+### Breaking changes
+
+- Removed `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream`.
+  Choose `chatStream` or `messagesStream` for streaming. Direct `toJson()`
+  calls on these requests now always start with `stream: false`.
+- Removed `MimoClientConfig.httpClient`. Pass `httpClient` to `MimoClient`.
+  Disposal still closes injected clients by default. Set `closeHttpClient: false`
+  when borrowing a shared client.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added

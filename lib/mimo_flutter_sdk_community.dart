@@ -1,7 +1,47 @@
-/// Xiaomi MIMO LLM API client for Dart and Flutter.
+/// Unofficial Dart SDK for Xiaomi MiMo.
 ///
-/// Supports OpenAI-compatible and Anthropic-compatible endpoints,
-/// streaming, tool use, multimodal inputs, TTS, and thinking mode.
+/// Import `package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart`.
+/// The 1.x compatibility policy covers the public exports of this library,
+/// including [OpenAIService], [AnthropicService], [AnthropicSseData] and
+/// [JsonExtractor]. Breaking changes require a major release. Direct `src/`
+/// imports are internal. Allow for new enum values in switches and store
+/// [MimoModel.id] strings. Model availability and capabilities depend on the
+/// provider and account.
+///
+/// On a trusted backend, pass a server-side key to [MimoClient.withApiKey].
+/// Keep credentials out of Flutter builds. This example skips a missing or
+/// blank key and otherwise makes one potentially billable request.
+///
+/// ```dart
+/// import 'dart:io';
+///
+/// import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
+///
+/// Future<void> main() async {
+///   final key = Platform.environment['MIMO_API_KEY']?.trim();
+///   if (key == null || key.isEmpty) {
+///     stdout.writeln('SKIP: MIMO_API_KEY is missing.');
+///     return;
+///   }
+///
+///   final client = MimoClient.withApiKey(key);
+///   try {
+///     stdout.writeln(await client.generateText('Say hello in two words.'));
+///   } on MimoException catch (error) {
+///     stderr.writeln('MiMo request failed (HTTP ${error.statusCode ?? "unknown"}).');
+///     exitCode = 1;
+///   } catch (_) {
+///     stderr.writeln('Example failed. Check the input and response format.');
+///     exitCode = 1;
+///   } finally {
+///     client.dispose();
+///   }
+/// }
+/// ```
+///
+/// Use [MimoClient.chatStream] for choice and tool deltas, [MimoClient.messages]
+/// for Anthropic content blocks or [MimoClient.responses] for Responses items.
+/// See the [1.0 migration guide](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION.md).
 library;
 
 // Client

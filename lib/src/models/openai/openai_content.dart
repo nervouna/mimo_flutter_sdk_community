@@ -2,32 +2,45 @@ import 'dart:convert';
 
 import '../../utils/json_extractor.dart';
 
-/// OpenAI message content parts.
+/// One part of a multimodal chat message.
 ///
-/// Messages can contain text, images, videos, or audio.
-/// The [content] field in a message can be a plain string or a list of content parts.
+/// Use `OpenAIMessage.userContent` to combine text and media in order.
+/// For a plain string, use `OpenAIMessage.user` directly.
 sealed class OpenAIMessageContent {
   const OpenAIMessageContent();
 
   Map<String, dynamic> toJson();
 
+  /// Adds text alongside media in the same message.
   factory OpenAIMessageContent.text(String text) = OpenAITextContent;
+
+  /// Sends the URL as `image_url.url` without fetching it locally.
   factory OpenAIMessageContent.imageUrl(String url) = OpenAIImageContent;
+
+  /// Builds an image data URI from raw Base64 text and a MIME type such
+  /// as `image/png`. Omit the `data:` prefix from [base64Data].
   factory OpenAIMessageContent.imageBase64(
     String base64Data,
     String mimeType,
   ) = OpenAIImageBase64Content;
+
+  /// Sends the URL in `video_url.url`. The part also includes `fps`
+  /// (default 2.0) and `media_resolution` (default `default`).
   factory OpenAIMessageContent.videoUrl(
     String url, {
     double fps,
     String mediaResolution,
   }) = OpenAIVideoContent;
+
+  /// Sends a URL or data URI unchanged as `input_audio.data` with a
+  /// separate format string (default `wav`). Encode local bytes first.
   factory OpenAIMessageContent.inputAudio(
     String data, {
     String format,
   }) = OpenAIInputAudioContent;
 
-  /// Deserialize from JSON.
+  /// Decodes known parts. An unknown type becomes [OpenAITextContent]
+  /// containing the JSON encoding of the entire part.
   factory OpenAIMessageContent.fromJson(Map<String, dynamic> json) {
     final type = JsonExtractor.string(json, 'type');
     switch (type) {
@@ -91,7 +104,10 @@ class OpenAIImageContent extends OpenAIMessageContent {
 class OpenAIImageBase64Content extends OpenAIMessageContent {
   const OpenAIImageBase64Content(this.base64Data, this.mimeType);
 
+  /// Encoded image bytes without a data URI prefix.
   final String base64Data;
+
+  /// Media type inserted before `;base64,` in the data URI.
   final String mimeType;
 
   @override
@@ -110,7 +126,11 @@ class OpenAIVideoContent extends OpenAIMessageContent {
   });
 
   final String url;
+
+  /// Requested frames per second, sent alongside `video_url`.
   final double fps;
+
+  /// Sent as `media_resolution` even when using the default value.
   final String mediaResolution;
 
   @override
@@ -126,8 +146,10 @@ class OpenAIVideoContent extends OpenAIMessageContent {
 class OpenAIInputAudioContent extends OpenAIMessageContent {
   const OpenAIInputAudioContent(this.data, {this.format = 'wav'});
 
-  /// URL or data URI (data:audio/wav;base64,...)
+  /// URL or complete data URI, for example `data:audio/wav;base64,...`.
   final String data;
+
+  /// Format label sent independently of [data]. No conversion is performed.
   final String format;
 
   @override

@@ -28,6 +28,10 @@ sealed class AnthropicContent {
     required dynamic content,
     bool isError,
   }) = AnthropicToolResultContent;
+
+  /// Sends an image source with separate encoding, MIME type and data.
+  /// For a PNG use `type: 'base64'`, `mediaType: 'image/png'` and the
+  /// encoded bytes without a data URI prefix.
   factory AnthropicContent.image({
     required String type,
     required String mediaType,
@@ -184,9 +188,13 @@ class AnthropicImageContent extends AnthropicContent {
     required this.data,
   });
 
-  /// Should be "base64".
+  /// Source encoding, typically `base64`. The outer block type is `image`.
   final String type;
+
+  /// MIME type sent as `source.media_type`, such as `image/jpeg`.
   final String mediaType;
+
+  /// Already encoded image data copied directly to `source.data`.
   final String data;
 
   @override

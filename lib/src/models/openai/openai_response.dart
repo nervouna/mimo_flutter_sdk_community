@@ -17,8 +17,17 @@ class OpenAIChatResponse {
   final String object;
   final int created;
   final String model;
+
+  /// Alternatives identified by [OpenAIChoice.index]. An empty list has
+  /// no answer. [text] selects index zero regardless of list order.
   final List<OpenAIChoice> choices;
+
+  /// Token accounting when supplied. Null means unknown usage. A collected
+  /// stream retains the last non-null report, including a trailing one.
   final OpenAIUsage? usage;
+
+  /// Top-level audio, or audio assembled from a single streamed choice.
+  /// Use `MimoClient.tts` to decode nested message audio into bytes.
   final OpenAIResponseAudio? audio;
 
   /// Plain text from choice index zero, or null if the choice is missing
@@ -65,8 +74,14 @@ class OpenAIChoice {
     this.finishReason,
   });
 
+  /// Provider choice number. Use this to match deltas across chunks.
   final int index;
+
+  /// Inspect tool calls and refusal as well as content before using a reply.
   final OpenAIMessage message;
+
+  /// Raw `finish_reason`, null if absent. Check `length` for truncation and
+  /// `tool_calls` for requested actions. Unknown strings are preserved.
   final String? finishReason;
 
   factory OpenAIChoice.fromJson(Map<String, dynamic> json) {
@@ -80,7 +95,8 @@ class OpenAIChoice {
   }
 }
 
-/// Token usage information.
+/// Decoding a usage object requires prompt, completion and total token
+/// counts. Missing breakdowns and their individual counts stay null.
 class OpenAIUsage {
   const OpenAIUsage({
     required this.promptTokens,
@@ -92,6 +108,8 @@ class OpenAIUsage {
 
   final int promptTokens;
   final int completionTokens;
+
+  /// Total reported by the provider, read directly from `total_tokens`.
   final int totalTokens;
   final CompletionTokensDetails? completionTokensDetails;
   final PromptTokensDetails? promptTokensDetails;
