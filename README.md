@@ -21,12 +21,7 @@ In a Dart project, run the following command.
 dart pub add mimo_flutter_sdk_community
 ```
 
-For a Flutter project, use `flutter pub add mimo_flutter_sdk_community`. To set the version constraint manually, add this to `pubspec.yaml` and run `dart pub get` or `flutter pub get`.
-
-```yaml
-dependencies:
-  mimo_flutter_sdk_community: ^0.4.0
-```
+The text helpers below are on `main` and unavailable in 0.4.0. Until the next release, run `dart pub get` in a checkout of `main` and use the repository examples or save the snippet there. Flutter apps can call your backend without installing this package.
 
 ## Quick start
 
@@ -40,25 +35,43 @@ import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 Future<void> main() async {
   final key = Platform.environment['MIMO_API_KEY']?.trim();
   if (key == null || key.isEmpty) {
-    throw StateError('Set MIMO_API_KEY before running this example.');
+    stdout.writeln('SKIP: MIMO_API_KEY is missing.');
+    return;
   }
 
-  final client = MimoClient(config: MimoClientConfig(apiKey: key));
+  final client = MimoClient.withApiKey(key);
   try {
-    final response = await client.chat(OpenAIChatRequest(
-      model: MimoModel.mimoV26Flash.id,
-      messages: [OpenAIMessage.user('Say hello in two words.')],
-    ));
-    for (final choice in response.choices) {
-      stdout.writeln(choice.message.content);
-    }
+    stdout.writeln(await client.generateText('Say hello in two words.'));
+  } catch (_) {
+    stderr.writeln('MiMo request failed.');
+    exitCode = 1;
   } finally {
     client.dispose();
   }
 }
 ```
 
-Runnable examples · [Chat and streaming](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) · [Responses](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) · [Speech synthesis and recognition](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart)
+`generateText` uses OpenAI chat with `mimo-v2.6-flash`. Pass `model: MimoModel.mimoV26Pro.id` or another nonblank string ID to override it. Both text helpers accept `system`, `temperature` and `maxCompletionTokens`. Blank prompts and model IDs fail locally.
+
+## Choose a task
+
+From the repository root, run `dart example/chat.dart` or substitute a file below. Missing or blank keys skip cleanly. Each run with a key can cost one request unless noted. Use only inputs you can share with MiMo.
+
+| Task | API | Example and optional arguments |
+|---|---|---|
+| One prompt | `generateText` | [mimo_flutter_sdk_community_example.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/mimo_flutter_sdk_community_example.dart) |
+| History and usage | `chat` | [chat.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/chat.dart) |
+| Incremental text | `streamText` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) |
+| Describe a local PNG (path required) | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
+| Inspect tool calls | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
+| Reasoning | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
+| JSON object | `OpenAIResponseFormat` | [structured_output.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/structured_output.dart) |
+| Anthropic blocks | `messages` / `messagesStream` | [anthropic.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/anthropic.dart) `--stream` / `--thinking` / `--tools` |
+| Web search | `OpenAITool.webSearch()` | [search.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/search.dart) |
+| WAV and optional recognition | `tts` / `transcribe` | [speech.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/speech.dart) `--save` / `--transcribe` |
+| Responses events | `responses` / `responsesStream` | [responses.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) `--stream` |
+
+Vision uploads only the PNG you specify. For a deliberately shared remote image, use `OpenAIMessageContent.imageUrl(url)`. Search enables provider-side web access. Speech keeps bytes in memory unless `--save` overwrites `output.wav`. Adding `--transcribe` sends the WAV for a second billable request.
 
 ## Features
 
@@ -97,150 +110,25 @@ When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash
 
 Use `ResponsesRequest` with a string or a list of JSON input items. Add `instructions` to guide the model, `tools` and `toolChoice` for tool calls, or `text` to configure structured output. Include the conversation history in the input when needed. The SDK does not support `previous_response_id` or `background`.
 
-Choose one of these two calls in your application. Running [the backend example](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/responses.dart) with `dart example/responses.dart` sends both requests and may incur two charges. It skips when `MIMO_API_KEY` is missing.
+`client.responses(request)` returns `result.outputText` joined from `output_text` blocks. Inspect `result.output` for function calls. With `client.responsesStream(request)`, forward `event.delta` for `response.output_text.delta` events. Keep `event.raw` private.
+
+### Text and streaming
+
+For live output, replace the quick start's `generateText` line with this loop.
 
 ```dart
-final request = ResponsesRequest(
-  model: MimoModel.mimoV26Flash.id,
-  input: 'Say hello in two words.',
-  reasoningEffort: 'none',
-  maxOutputTokens: 32,
-);
-final result = await client.responses(request);
-stdout.writeln(result.outputText);
-
-await for (final event in client.responsesStream(request)) {
-  final delta = event.delta;
-  if (event.type == 'response.output_text.delta' && delta != null) {
-    stdout.write(delta);
-  }
+await for (final part in client.streamText('Count from one to five.')) {
+  stdout.write(part);
 }
 ```
 
-`result.outputText` concatenates only `output_text` blocks. Inspect `result.output` for function calls. The raw JSON preserves additional fields such as usage. Streaming events also expose the original payload via `event.raw`.
+For an `OpenAIChatRequest` with history, read nullable `response.text` from `client.chat(request)` or iterate `client.chatStream(request).textDeltas()`. Both select choice index 0 and omit reasoning, tools and usage. With no plain text, `generateText` throws `MimoInvalidResponseException` and the text stream emits nothing. Use raw chunks for tools, or Anthropic Messages for typed content blocks.
 
-### OpenAI-compatible API
+### Tool arguments
 
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [
-    OpenAIMessage.system('You are a helpful assistant.'),
-    OpenAIMessage.user('What is Flutter?'),
-  ],
-  temperature: 0.7,
-  maxCompletionTokens: 1024,
-));
-```
+Use `call.function.parseArguments()` on a complete call. It accepts `{}` and throws `FormatException` for invalid JSON or a non-object. The legacy `parsedArguments` returns an empty map on failure. Validate the tool name, schema and user permissions before executing anything.
 
-### Anthropic-compatible API
-
-```dart
-final response = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 1024,
-  system: 'You are a helpful assistant.',
-  messages: [
-    AnthropicMessage.user('What is Flutter?'),
-  ],
-));
-```
-
-### Streaming
-
-```dart
-// OpenAI streaming
-await for (final chunk in client.chatStream(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('Write a haiku about Dart')],
-))) {
-  if (chunk.choices.isEmpty) continue;
-  final delta = chunk.choices.first.delta;
-  if (delta.content != null) stdout.write(delta.content);
-}
-
-// Anthropic streaming
-await for (final event in client.messagesStream(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 256,
-  messages: [AnthropicMessage.user('Write a haiku about Dart')],
-))) {
-  if (event is AnthropicContentBlockDeltaEvent) {
-    final delta = event.delta;
-    if (delta is AnthropicTextDelta) stdout.write(delta.text);
-  }
-}
-```
-
-### Function calling
-
-```dart
-final tools = [
-  OpenAITool.function(
-    name: 'get_weather',
-    description: 'Get the current weather in a given city',
-    parameters: {
-      'type': 'object',
-      'properties': {
-        'city': {'type': 'string', 'description': 'The city name'},
-      },
-      'required': ['city'],
-    },
-  ),
-];
-
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('What is the weather in Beijing?')],
-  tools: tools,
-));
-
-final choice = response.choices.first;
-if (choice.message.toolCalls != null) {
-  for (final call in choice.message.toolCalls!) {
-    print('Call: ${call.function.name}(${call.function.arguments})');
-  }
-}
-```
-
-### Multimodal (image understanding)
-
-For Base64 input, import `dart:convert`.
-
-```dart
-// Image URL
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Flash.id,
-  messages: [
-    OpenAIMessage.userContent([
-      OpenAIMessageContent.text('Describe this image'),
-      OpenAIMessageContent.imageUrl('https://example.com/photo.jpg'),
-    ]),
-  ],
-));
-
-// Base64 image
-final base64Data = base64Encode(await File('photo.png').readAsBytes());
-final imageResponse = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Flash.id,
-  messages: [
-    OpenAIMessage.userContent([
-      OpenAIMessageContent.text('Describe this image'),
-      OpenAIMessageContent.imageBase64(base64Data, 'image/png'),
-    ]),
-  ],
-));
-```
-
-### Web search
-
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('What happened today?')],
-  tools: [OpenAITool.webSearch()],
-));
-```
+In a stream, even `toolCalls` can carry incomplete JSON. Keep one `OpenAIToolCallAccumulator` per choice. Feed `choice.delta.toolCallDeltas` to `add` in arrival order. It groups fragments by tool index. After the choice ends, call `finish()` before parsing. Reject conflicting or incomplete calls (`StateError`).
 
 ### Text-to-speech (TTS)
 
@@ -269,68 +157,49 @@ final transcript = await client.transcribe(
   format: AsrAudioFormat.wav,
   language: AsrLanguage.en,
 );
-stdout.writeln(transcript);
+stdout.writeln(transcript.length);
 ```
 
 Use `AsrAudioFormat.wav` (default) or `AsrAudioFormat.mp3` to match your file. The Base64-encoded audio must fit within 10 MiB. You can omit `language` or select `AsrLanguage.auto`, `AsrLanguage.zh` or `AsrLanguage.en`.
 
-To try both calls on a backend, run `dart example/speech.dart` with `MIMO_API_KEY` set. Without the key the example skips. Both calls may incur charges. Text and audio go to MiMo. Only upload recordings you have permission to share, and keep private transcripts out of logs.
+A nonblank `modelId` overrides the `model` enum for TTS. Run `dart example/speech.dart --transcribe` to try both calls. Only upload authorized recordings and keep transcripts out of logs.
 
-### Thinking mode
+### Flutter integration
+
+**Flutter → your authenticated backend → MiMo**. Send the prompt over HTTPS. Check user quotas and input size on the backend, keep the model allowlist there and relay only text deltas to the UI. Cancel the upstream subscription on disconnect. Reuse a server client and dispose it at shutdown. The [Flutter walkthrough](https://github.com/nervouna/mimo_flutter_sdk_community/issues/42) is planned.
+
+### Test locally
+
+Add `http` as a dev dependency with `dart pub add dev:http`. This standalone backend example uses a fixed reply and needs no real key or network.
 
 ```dart
-// OpenAI
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [OpenAIMessage.user('Solve: what is 25 * 47?')],
-  thinking: OpenAIThinkingConfig.enabled(),
-));
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
 
-final message = response.choices.first.message;
-if (message.reasoningContent != null) {
-  print('Thinking: ${message.reasoningContent}');
+Future<void> main() async {
+  final client = MimoClient(
+    config: const MimoClientConfig(apiKey: 'offline'),
+    httpClient: MockClient((_) async => http.Response(
+      '{"id":"test","object":"chat.completion","created":0,"model":"mock",'
+      '"choices":[{"index":0,"message":{"role":"assistant","content":"Hi"}}]}',
+      200,
+    )),
+  );
+  try {
+    final reply = await client.generateText('Hello');
+    if (reply != 'Hi') throw StateError('Unexpected reply');
+  } finally {
+    client.dispose();
+  }
 }
-print('Answer: ${message.content}');
-
-// Anthropic
-final anthropicResponse = await client.messages(AnthropicMessagesRequest(
-  model: MimoModel.mimoV26Pro.id,
-  maxTokens: 2048,
-  messages: [AnthropicMessage.user('Solve: what is 25 * 47?')],
-  thinking: AnthropicThinkingConfig.enabled(budgetTokens: 1024),
-));
-```
-
-### Structured output
-
-```dart
-final response = await client.chat(OpenAIChatRequest(
-  model: MimoModel.mimoV26Pro.id,
-  messages: [
-    OpenAIMessage.user(
-      'List 3 programming languages. Return JSON: '
-      '{"languages": [{"name": "...", "year": 1990}]}',
-    ),
-  ],
-  responseFormat: OpenAIResponseFormat.jsonObject(),
-));
 ```
 
 ## Configuration
 
-```dart
-final client = MimoClient(
-  config: MimoClientConfig(
-    apiKey: Platform.environment['MIMO_API_KEY']!,
-    baseUrl: 'https://api.xiaomimimo.com',  // default
-    defaultFormat: MimoApiFormat.openai,      // default
-    connectTimeout: Duration(seconds: 30),
-    maxRetries: 0,
-    receiveTimeout: Duration(seconds: 120),   // default
-    headers: {'X-Custom': 'value'},           // optional
-  ),
-);
-```
+For custom `baseUrl`, `headers` or timeouts, pass `MimoClientConfig` to `MimoClient(config: config)`. Inject HTTP clients via `MimoClient(config: config, httpClient: transport)`. Disposal closes the transport by default. Choose `chatStream` or `messagesStream` for streaming and `chat` or `messages` for a single result. The method controls the wire mode.
+
+[Migration plan #62](https://github.com/nervouna/mimo_flutter_sdk_community/issues/62) will deprecate `MimoClientConfig.httpClient`, `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream` ahead of planned removal in v1.0.0. Once #62 lands, pass `closeHttpClient: false` to `MimoClient` for a borrowed transport and have its owner close it.
 
 ### Upgrading from 0.3.0
 
@@ -340,27 +209,16 @@ Existing chat calls can stay as they are. Review these settings for long-running
 - Cancel the SSE subscription or break out of `await for` to stop reading the source stream.
 - `maxRetries` defaults to zero. If enabled, retries apply only to HTTP 429, 502, 503 and 504 before any output reaches you. Network failures and partial streams are never replayed automatically. A repeated request may be billed again.
 
-## Error handling
+Eligible retries honor `Retry-After` seconds or HTTP dates up to 60 seconds. Longer waits surface the error with `retryAfter`. Missing or invalid hints use exponential backoff from 100 ms to 1600 ms. `isRetryable` describes HTTP status eligibility alone.
 
-All API errors are thrown as typed exceptions inheriting from `MimoException`:
+## Diagnostics and troubleshooting
 
-```dart
-try {
-  final response = await client.chat(request);
-} on MimoAuthenticationException catch (e) {
-  // 401 — invalid API key
-} on MimoRateLimitException catch (e) {
-  // 429 — rate limited, check e.retryAfter
-} on MimoApiException catch (e) {
-  // 400/403 — bad request
-} on MimoServerException catch (e) {
-  // 5xx — server error
-} on MimoNetworkException catch (e) {
-  // network connectivity issue
-} on MimoException catch (e) {
-  // catch-all
-}
-```
+Set `MimoClientConfig.onDiagnostic` to observe attempt, status, retry and timeout events. Record `kind`, fixed `route`, one-based `attempt` and applicable `statusCode`, `phase` or `delay`. Avoid logging exceptions, headers, payloads, audio and transcripts. `MimoException` can carry nullable `requestId` and `errorCode` for private support. Redacted errors may omit details.
+
+- **401** (`MimoAuthenticationException`) Check the backend key. For **400/403** (`MimoApiException`), check the request and model access.
+- **429** (`MimoRateLimitException`) Reduce concurrency and respect `retryAfter`. For **5xx** (`MimoServerException`), check service availability before retrying.
+- **Timeout** Check `MimoNetworkException.phase` for `headers` or `body` before adjusting the corresponding timeout.
+- **Missing text** Inspect the choice for a tool call. Treat `MimoInvalidResponseException` as an unusable result and avoid replaying partial output.
 
 ## Optional live checks
 

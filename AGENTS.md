@@ -13,3 +13,5 @@ Keep public exports in lib/mimo_flutter_sdk_community.dart. The client delegates
 For the post-0.4.0 maintenance of #27 and the ASR investigation, the same orchestration grants apply through reviewed merge only. No tag or package release.
 
 For the community presentation and contribution setup, the maintainer authorizes issue tracking, direct dispatch, branches, comments, PRs, reviewed merges, GitHub description, homepage, topics and private vulnerability reporting. No release or license change.
+
+For v0.5.0 through v1.0.0 the maintainer authorizes the orchestrator to create milestones, issues and comments, dispatch directly without individual spec approval, push branches, open and merge reviewed PRs, tag and publish GitHub and pub.dev releases. Workers may commit and push only their assigned branch and open its PR. Use workspace-write with automatic review of scoped escalations.
