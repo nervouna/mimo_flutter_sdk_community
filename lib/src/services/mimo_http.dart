@@ -21,6 +21,7 @@ class MimoHttp {
   MimoHttp._(this._config, this._client);
   final MimoClientConfig _config;
   final http.Client _client;
+  final _pendingRetries = <void Function()>{};
   bool _closed = false;
 
   Future<http.Response> post(
@@ -69,11 +70,54 @@ class MimoHttp {
     late StreamController<List<int>> output;
     StreamSubscription<List<int>>? subscription;
     var cancelled = false;
+    void Function()? cancelRetry;
+    var attempt = 0;
+    int? status;
+
+    void report(MimoDiagnosticKind kind,
+        {MimoTimeoutPhase? phase, Duration? delay}) {
+      final callback = _config.onDiagnostic;
+      if (callback == null || cancelled) return;
+      const routes = {
+        '/v1/chat/completions',
+        '/v1/responses',
+        '/anthropic/v1/messages',
+      };
+      final event = MimoDiagnostic(
+        kind: kind,
+        route: routes.contains(path) ? path : 'unknown',
+        attempt: attempt,
+        statusCode: status,
+        phase: phase,
+        delay: delay,
+      );
+      Future<void>.sync(() => callback(event)).ignore();
+    }
+
+    Future<void> backoff(Duration delay) {
+      final done = Completer<void>();
+      late final Timer timer;
+      void finish() {
+        timer.cancel();
+        _pendingRetries.remove(finish);
+        cancelRetry = null;
+        done.complete();
+      }
+
+      timer = Timer(delay, finish);
+      cancelRetry = finish;
+      _pendingRetries.add(finish);
+      report(MimoDiagnosticKind.retry, delay: delay);
+      return done.future;
+    }
 
     void fail(Object error, StackTrace stack) {
       if (cancelled || output.isClosed) return;
       if (error is TimeoutException) {
-        error = const MimoNetworkException('Request timed out.');
+        final phase =
+            status == null ? MimoTimeoutPhase.headers : MimoTimeoutPhase.body;
+        report(MimoDiagnosticKind.timeout, phase: phase);
+        error = MimoNetworkException('Request timed out.', phase: phase);
       } else if (error is http.ClientException) {
         error = redactErrors
             ? const MimoNetworkException('Transcription request failed.')
@@ -86,24 +130,34 @@ class MimoHttp {
     Future<void> start() async {
       final uri = Uri.parse('${_config.baseUrl}$path');
       final encoded = utf8.encode(jsonEncode(body));
-      for (var attempt = 0; !cancelled; attempt++) {
+      while (!cancelled) {
         if (_closed) throw const MimoNetworkException('Client closed.');
         final request = http.Request('POST', uri)
           ..headers.addAll(_config.buildHeaders(format: format))
           ..bodyBytes = encoded;
+        attempt++;
+        status = null;
+        report(MimoDiagnosticKind.attempt);
+        if (cancelled) return;
+        if (_closed) throw const MimoNetworkException('Client closed.');
         final response = await _send(request);
+        status = response.statusCode;
+        report(MimoDiagnosticKind.status);
         if (cancelled || _closed) {
           await _discard(response);
           if (!cancelled) throw const MimoNetworkException('Client closed.');
           return;
         }
-        final status = response.statusCode;
-        if (attempt < _config.maxRetries &&
-            const {429, 502, 503, 504}.contains(status)) {
-          await _discard(response);
-          await Future<void>.delayed(
-              Duration(milliseconds: 100 << min(attempt, 4)));
-          continue;
+        if (attempt <= _config.maxRetries &&
+            MimoException.retryableStatusCodes.contains(status)) {
+          final delay =
+              ErrorMapper.retryAfter(response.headers, forRetry: true) ??
+                  Duration(milliseconds: 100 << min(attempt - 1, 4));
+          if (delay <= const Duration(seconds: 60)) {
+            await _discard(response);
+            if (!cancelled && !_closed) await backoff(delay);
+            continue;
+          }
         }
         onHeaders?.call(response);
         final errorBytes = <int>[];
@@ -127,7 +181,7 @@ class MimoHttp {
                         redactErrors
                             ? utf8.encode('Transcription failed.')
                             : errorBytes,
-                        status,
+                        response.statusCode,
                         headers: response.headers);
                     output.addError(ErrorMapper.fromResponse(failure));
                   }
@@ -145,6 +199,7 @@ class MimoHttp {
       onResume: () => subscription?.resume(),
       onCancel: () {
         cancelled = true;
+        cancelRetry?.call();
         return subscription?.cancel();
       },
     );
@@ -154,6 +209,9 @@ class MimoHttp {
   void dispose() {
     if (_closed) return;
     _closed = true;
+    for (final cancel in _pendingRetries.toList()) {
+      cancel();
+    }
     _client.close();
   }
 }
