@@ -6,7 +6,7 @@ library;
 
 // Client
 export 'src/client/client_config.dart';
-export 'src/client/mimo_client.dart' show ChatSession, MimoClient;
+export 'src/client/mimo_client.dart' show ChatSession, MimoClient, MimoTool;
 
 // Common enums
 export 'src/models/common.dart';

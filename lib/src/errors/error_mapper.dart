@@ -36,6 +36,29 @@ class ErrorMapper {
     }
   }
 
+  /// Drop provider payloads and malformed fields while preserving failure
+  /// types, request identifiers, timeout phases and retry hints.
+  static MimoException forToolChat(MimoException error) {
+    const message = 'Tool chat request failed.';
+    final id = error.requestId;
+    final retry = error.retryAfter;
+    return switch (error) {
+      MimoInvalidResponseException() => const MimoInvalidResponseException(
+          'Expected a complete assistant reply with valid tool calls or final text.'),
+      MimoAuthenticationException() =>
+        MimoAuthenticationException(message, requestId: id, retryAfter: retry),
+      MimoRateLimitException() =>
+        MimoRateLimitException(message, requestId: id, retryAfter: retry),
+      MimoServerException() => MimoServerException(message,
+          statusCode: error.statusCode!, requestId: id, retryAfter: retry),
+      MimoApiException() => MimoApiException(message,
+          statusCode: error.statusCode!, requestId: id, retryAfter: retry),
+      MimoNetworkException() =>
+        MimoNetworkException(message, phase: error.phase),
+      _ => MimoException(message, statusCode: error.statusCode),
+    };
+  }
+
   /// Maps an HTTP client exception to [MimoNetworkException].
   static MimoNetworkException fromClientException(
     http.ClientException e,

@@ -17,10 +17,12 @@ import '../services/anthropic_service.dart';
 import '../services/mimo_http.dart';
 import '../services/openai_service.dart';
 import '../services/responses_service.dart';
+import '../services/tool_chat_service.dart';
 import 'client_config.dart';
 
 part 'chat_session.dart';
 part 'generate_object.dart';
+part 'tool_execution.dart';
 
 /// Unified client for the Xiaomi MIMO LLM API.
 ///
@@ -141,6 +143,21 @@ class MimoClient {
   /// precedes the user [prompt]. Blank prompts or model IDs throw [ArgumentError].
   /// Throws [MimoInvalidResponseException] if there is no nonempty text.
   ///
+  /// A nonempty [tools] list opts into sequential local execution. Each
+  /// model request counts as one step, including the first and final requests.
+  /// [maxSteps] must be positive and defaults to 5. Each run allows at most
+  /// 32 callbacks. Invalid registrations throw [ArgumentError] before sending.
+  /// With tools, choice zero must be an assistant reply without a nonblank
+  /// refusal, finished with `tool_calls` for calls or `stop` for final text.
+  ///
+  /// Invalid replies or calls throw [MimoInvalidResponseException]. If a
+  /// batch exceeds the remaining callback budget or lacks a follow-up step,
+  /// [MimoToolException] is thrown. Neither case invokes any of that batch.
+  /// Callback and result encoding failures throw [MimoToolException] and skip
+  /// later calls. Earlier calls and the failing call may have side effects.
+  /// Nothing rolls back completed rounds, even on a later API failure,
+  /// invalid response or budget limit. See [MimoTool] before enabling tools.
+  ///
   /// ```dart
   /// final answer = await client.generateText('Why is the sky blue?',
   ///     system: 'Answer in one sentence.', maxCompletionTokens: 80);
@@ -151,14 +168,22 @@ class MimoClient {
     String? system,
     double? temperature,
     int? maxCompletionTokens,
+    List<MimoTool> tools = const [],
+    int maxSteps = 5,
   }) async {
-    final response = await chat(_textRequest(
+    if (maxSteps <= 0) throw ArgumentError('maxSteps must be positive.');
+    final request = _textRequest(
       prompt,
       model: model,
       system: system,
       temperature: temperature,
       maxCompletionTokens: maxCompletionTokens,
-    ));
+    );
+    if (tools.isNotEmpty) {
+      return _generateWithTools(
+          ToolChatService(_http, request), tools, maxSteps);
+    }
+    final response = await chat(request);
     return response.text ??
         (throw const MimoInvalidResponseException(
           'Chat choice 0 has no plain text content.',
@@ -199,8 +224,9 @@ class MimoClient {
     return fromJson(_parseObject(response));
   }
 
-  /// Streams plain text fragments from choice zero with the same options
-  /// and defaults as [generateText]. Blank prompts or model IDs throw
+  /// Streams plain text fragments from choice zero with the same text
+  /// defaults as [generateText]. Tools remain manual via [chatStream].
+  /// Blank prompts or model IDs throw
   /// [ArgumentError] immediately. A text-free response emits no fragments.
   ///
   /// ```dart
