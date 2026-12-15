@@ -100,7 +100,8 @@ void main() {
           headers: any(named: 'headers'),
           body: any(named: 'body'),
         )).thenAnswer(
-      (_) async => http.Response.bytes([1, 2, 3], 200),
+      (_) async => http.Response(
+        '{"choices":[{"message":{"audio":{"data":"AQID"}}}]}', 200),
     );
 
     final result = await client.tts(input: 'Hello');
@@ -111,9 +112,8 @@ void main() {
             headers: any(named: 'headers'),
             body: captureAny(named: 'body'))).captured.single as String;
     final body = jsonDecode(captured) as Map<String, dynamic>;
-    expect(body['model'], 'mimo-v2-tts');
-    expect(body['voice'], 'mimo_default');
-    expect(body['response_format'], 'wav');
+    expect(body['model'], 'mimo-v2.5-tts');
+    expect(body['audio'], {'voice': 'mimo_default', 'format': 'wav'});
   });
 
   test('dispose closes both services', () {

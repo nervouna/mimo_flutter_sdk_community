@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 
 import '../client/client_config.dart';
 import '../errors/error_mapper.dart';
+import '../errors/mimo_exception.dart';
+import '../models/common.dart';
 import '../models/openai/openai_chunk.dart';
 import '../models/openai/openai_request.dart';
 import '../models/openai/openai_response.dart';
@@ -19,6 +21,9 @@ class OpenAIService {
   final MimoClientConfig _config;
   final http.Client _client;
 
+  Map<String, String> get _headers =>
+      _config.buildHeaders(format: MimoApiFormat.openai);
+
   /// Non-streaming chat completion.
   Future<OpenAIChatResponse> chat(OpenAIChatRequest request) async {
     final body = request.toJson();
@@ -27,7 +32,7 @@ class OpenAIService {
     final uri = Uri.parse('${_config.baseUrl}/v1/chat/completions');
     try {
       final response = await _client
-          .post(uri, headers: _config.buildHeaders(), body: jsonEncode(body))
+          .post(uri, headers: _headers, body: jsonEncode(body))
           .timeout(_config.receiveTimeout);
 
       if (response.statusCode != 200) {
@@ -48,7 +53,7 @@ class OpenAIService {
 
     final uri = Uri.parse('${_config.baseUrl}/v1/chat/completions');
     final httpRequest = http.Request('POST', uri)
-      ..headers.addAll(_config.buildHeaders())
+      ..headers.addAll(_headers)
       ..body = jsonEncode(body);
 
     try {
@@ -78,22 +83,35 @@ class OpenAIService {
   }) async {
     final body = {
       'model': model,
-      'input': input,
-      'voice': voice,
-      'response_format': format,
+      'messages': [
+        {'role': 'assistant', 'content': input},
+      ],
+      'audio': {'format': format, 'voice': voice},
     };
 
-    final uri = Uri.parse('${_config.baseUrl}/v1/audio/speech');
+    final uri = Uri.parse('${_config.baseUrl}/v1/chat/completions');
     try {
       final response = await _client
-          .post(uri, headers: _config.buildHeaders(), body: jsonEncode(body))
+          .post(uri, headers: _headers, body: jsonEncode(body))
           .timeout(_config.receiveTimeout);
 
       if (response.statusCode != 200) {
         throw ErrorMapper.fromResponse(response);
       }
 
-      return response.bodyBytes;
+      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+      if (payload case {
+        'choices': [
+          {'message': {'audio': {'data': String data}}},
+          ...
+        ]
+      }) {
+        final bytes = base64Decode(data);
+        if (bytes.isNotEmpty) return bytes;
+      }
+      throw const MimoException('Missing or empty speech audio.');
+    } on FormatException {
+      throw const MimoException('Invalid speech response.');
     } on http.ClientException catch (e) {
       throw ErrorMapper.fromClientException(e);
     }
