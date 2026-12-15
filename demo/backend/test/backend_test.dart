@@ -20,15 +20,17 @@ const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
 const image = {'mimeType': 'image/png', 'data': png};
 const origin = 'http://localhost:7357';
 
-String event(String text) => 'data: ${jsonEncode({
+String event(String text, {int index = 0, String? finish}) =>
+    'data: ${jsonEncode({
           'id': 'fixture',
           'model': 'fixture',
           'created': 0,
           'object': 'chat.completion.chunk',
           'choices': [
             {
-              'index': 0,
-              'delta': {'content': text}
+              'index': index,
+              'delta': {if (text.isNotEmpty) 'content': text},
+              if (finish != null) 'finish_reason': finish,
             }
           ]
         })}\n\n';
@@ -300,8 +302,9 @@ void main() {
       requests.add(req);
       final body = jsonDecode(req.body);
       if (body['stream'] == true) {
-        return http.Response.bytes(
-            utf8.encode('${event('你好')}data: [DONE]\n\n'), 200);
+        final stream =
+            "${event('你好')}${event('', finish: 'stop')}data: [DONE]\n\n";
+        return http.Response.bytes(utf8.encode(stream), 200);
       }
       final message = body.containsKey('audio')
           ? {
@@ -369,6 +372,34 @@ void main() {
       expect(req.headers, isNot(contains('x-unrelated')));
     }
   });
+
+  for (final ending in {
+    'EOF': '',
+    'DONE without stop': 'data: [DONE]\n\n',
+    'stop on another choice': event('', index: 1, finish: 'stop'),
+    'length limit': event('', finish: 'length'),
+    'filtered reply': event('', finish: 'content_filter'),
+  }.entries) {
+    test('partial text followed by ${ending.key} ends in an error', () async {
+      await start(MockClient(
+          (_) async => http.Response(event('partial') + ending.value, 200)));
+      expect(records(await post('/chat', chat)), [
+        {'delta': 'partial'},
+        {'error': 'Upstream request failed'}
+      ]);
+    });
+  }
+
+  for (final text in ['', '  ']) {
+    test('stop with ${text.isEmpty ? 'empty' : 'blank'} text fails', () async {
+      await start(MockClient((_) async => http.Response(
+          event('other', index: 1) + event(text, finish: 'stop'), 200)));
+      expect(records(await post('/chat', chat)), [
+        if (text.isNotEmpty) {'delta': text},
+        {'error': 'Upstream request failed'}
+      ]);
+    });
+  }
 
   test('redacts failures before SDK headers and during streaming', () async {
     await start(MockClient((_) async => throw http.ClientException('private')));

@@ -1,15 +1,24 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
-Stream<String> demoChat(String? mime) async* {
-  yield 'Offline demo · ';
-  await Future<void>.delayed(const Duration(milliseconds: 120));
-  yield mime == null
-      ? 'Hello! '
-      : 'Received a ${mime == 'image/png' ? 'PNG' : 'JPEG'} image. ';
-  await Future<void>.delayed(const Duration(milliseconds: 120));
-  yield 'This reply was generated locally.';
-}
+Stream<String> demoChat(String? mime) => Stream.multi((sink) {
+      sink.add('Offline demo · ');
+      var sentGreeting = false;
+      final timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+        if (!sentGreeting) {
+          sentGreeting = true;
+          sink.add(mime == null
+              ? 'Hello! '
+              : 'Received a ${mime == 'image/png' ? 'PNG' : 'JPEG'} image. ');
+        } else {
+          timer.cancel();
+          sink.add('This reply was generated locally.');
+          sink.close();
+        }
+      });
+      sink.onCancel = timer.cancel;
+    });
 
 // A short two-note chime, mono 16-bit PCM at 16 kHz.
 Uint8List demoWav() {

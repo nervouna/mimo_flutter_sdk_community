@@ -91,8 +91,14 @@ record is flushed separately. For example, the offline image reply is
 {"done":true}
 ```
 
+Offline, the first fragment arrives immediately. The next two arrive about
+500 ms apart, leaving roughly one second to try Stop before completion.
+
 Append each delta verbatim, preserving spaces. Only `{"done":true}` marks a
-complete assistant turn. A terminal `{"error":"Upstream request failed"}`
+complete assistant turn. Live replies require nonblank text and a normal
+`stop` finish reason on choice zero. A bare upstream EOF or `[DONE]` without
+that finish, empty output, filtering and length limits all produce an error.
+A terminal `{"error":"Upstream request failed"}`
 can occur before any delta or after partial text. Discard incomplete history
 on error, cancellation or EOF without a terminal record. Close the HTTP
 stream to cancel. The gateway cancels the SDK subscription on disconnect.

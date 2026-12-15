@@ -149,14 +149,11 @@ class Backend {
       case '/chat':
         final body = await readJson(request, 2 * mib);
         final messages = chatMessages(body);
-        return client == null
-            ? demoChat(body['image']?['mimeType'])
-            : client
-                .chatStream(OpenAIChatRequest(
-                  model: MimoModel.mimoV26Flash.id,
-                  messages: messages,
-                ))
-                .textDeltas();
+        if (client == null) return demoChat(body['image']?['mimeType']);
+        return _chatDeltas(client.chatStream(OpenAIChatRequest(
+          model: MimoModel.mimoV26Flash.id,
+          messages: messages,
+        )));
       case '/transcribe':
         final format = switch (type) {
           'audio/wav' => AsrAudioFormat.wav,
@@ -224,6 +221,35 @@ class Backend {
       await iterator.cancel();
     }
   }
+}
+
+// Keep cancellation connected to the SDK even while no chunks are arriving.
+// EOF (including [DONE]) alone does not establish a complete answer.
+Stream<String> _chatDeltas(Stream<OpenAIChunk> chunks) {
+  var hasText = false;
+  var stopped = false;
+  return chunks.transform(StreamTransformer<OpenAIChunk, String>.fromHandlers(
+    handleData: (chunk, sink) {
+      for (final choice in chunk.choices) {
+        if (choice.index != 0) continue;
+        final reason = choice.finishReason;
+        if (stopped || (reason != null && reason != 'stop')) {
+          sink.addError(const FormatException());
+          return;
+        }
+        stopped = reason == 'stop';
+        final text = choice.delta.content;
+        if (text != null && text.isNotEmpty) {
+          hasText = hasText || text.trim().isNotEmpty;
+          sink.add(text);
+        }
+      }
+    },
+    handleDone: (sink) {
+      if (!hasText || !stopped) sink.addError(const FormatException());
+      sink.close();
+    },
+  ));
 }
 
 String? _single(HttpHeaders headers, String name) {
