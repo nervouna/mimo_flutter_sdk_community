@@ -4,13 +4,14 @@
 
 Pure Dart client for the [Xiaomi MIMO](https://platform.xiaomimimo.com/) large language model API.
 
-Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, streaming, tool use, multimodal inputs, TTS, and thinking mode.
+Supports both **OpenAI-compatible** and **Anthropic-compatible** endpoints, streaming, tool use, multimodal inputs, TTS, ASR, and thinking mode.
 
 ## Features
 
 | Feature | OpenAI endpoint | Anthropic endpoint |
 |---------|:-:|:-:|
 | Chat completion | ✅ | ✅ |
+| Responses API | ✅ | — |
 | Streaming (SSE) | ✅ | ✅ |
 | Function calling | ✅ | ✅ |
 | Web search | ✅ | — |
@@ -41,7 +42,7 @@ When migrating from 0.1.0, use V2.6 Pro for V2 Pro, V2.6 Flash for Omni or Flash
 ```yaml
 # pubspec.yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.3.0
+  mimo_flutter_sdk_community: ^0.4.0
 ```
 
 ```sh
@@ -86,6 +87,32 @@ Future<void> main() async {
 ```
 
 ## Usage
+
+### Responses API
+
+Use `ResponsesRequest` with a string or a list of JSON input items. Add `instructions` to guide the model, `tools` and `toolChoice` for tool calls, or `text` to configure structured output. Include the conversation history in the input when needed. The SDK does not support `previous_response_id` or `background`.
+
+Choose one of these two calls in your application. Running [the backend example](example/responses.dart) with `dart example/responses.dart` sends both requests and may incur two charges. It skips when `MIMO_API_KEY` is missing.
+
+```dart
+final request = ResponsesRequest(
+  model: MimoModel.mimoV26Flash.id,
+  input: 'Say hello in two words.',
+  reasoningEffort: 'none',
+  maxOutputTokens: 32,
+);
+final result = await client.responses(request);
+stdout.writeln(result.outputText);
+
+await for (final event in client.responsesStream(request)) {
+  final delta = event.delta;
+  if (event.type == 'response.output_text.delta' && delta != null) {
+    stdout.write(delta);
+  }
+}
+```
+
+`result.outputText` concatenates only `output_text` blocks. Inspect `result.output` for function calls. The raw JSON preserves additional fields such as usage. Streaming events also expose the original payload via `event.raw`.
 
 ### OpenAI-compatible API
 
@@ -292,11 +319,21 @@ final client = MimoClient(
     apiKey: Platform.environment['MIMO_API_KEY']!,
     baseUrl: 'https://api.xiaomimimo.com',  // default
     defaultFormat: MimoApiFormat.openai,      // default
+    connectTimeout: Duration(seconds: 30),
+    maxRetries: 0,
     receiveTimeout: Duration(seconds: 120),   // default
     headers: {'X-Custom': 'value'},           // optional
   ),
 );
 ```
+
+### Upgrading from 0.3.0
+
+Existing chat calls can stay as they are. Review these settings for long-running requests.
+
+- `connectTimeout` covers sending the request through receipt of response headers. `receiveTimeout` limits inactivity between body chunks, including SSE and error bodies. Both raise `MimoNetworkException` on timeout.
+- Cancel the SSE subscription or break out of `await for` to stop reading the source stream.
+- `maxRetries` defaults to zero. If enabled, retries apply only to HTTP 429, 502, 503 and 504 before any output reaches you. Network failures and partial streams are never replayed automatically. A repeated request may be billed again.
 
 ## Error handling
 
@@ -322,7 +359,7 @@ try {
 
 ## Optional live checks
 
-From the repository root, inject `MIMO_API_KEY` into the environment and set `MIMO_BASE_URL` to a trusted HTTPS origin only. Omit paths such as `/v1`, credentials, queries and fragments. Without either variable the check skips. Running it makes real OpenAI-compatible, Anthropic-compatible and speech requests that can incur charges. The speech check synthesizes a short WAV and transcribes the same bytes.
+From the repository root, inject `MIMO_API_KEY` into the environment and set `MIMO_BASE_URL` to a trusted HTTPS origin only. Omit paths such as `/v1`, credentials, queries and fragments. Without either variable the check skips. Running it makes real OpenAI-compatible, Anthropic-compatible, Responses (both modes) and speech requests that can incur charges. The speech check synthesizes a short WAV and transcribes the same bytes.
 
 ```sh
 MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
@@ -332,6 +369,8 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 
 - Dart SDK >= 3.0.0
 - A valid Xiaomi MIMO API key from [platform.xiaomimimo.com](https://platform.xiaomimimo.com/)
+
+CI runs the tests on Dart 3.0.0 and stable. The stable job also checks static analysis and import boundaries, then uploads LCOV coverage for `lib/` as a GitHub Actions artifact.
 
 ## License
 
