@@ -6,9 +6,14 @@ Map<String, dynamic> _parseObject(OpenAIChatResponse response) {
   );
   for (final choice in response.choices) {
     if (choice.index != 0) continue;
-    final content = choice.message.content;
+    final message = choice.message;
+    final content = message.content;
     final finish = choice.finishReason;
-    if (content is! String || (finish != null && finish != 'stop')) {
+    if (message.role != 'assistant' ||
+        message.refusal?.trim().isNotEmpty == true ||
+        message.toolCalls?.isNotEmpty == true ||
+        content is! String ||
+        (finish != null && finish != 'stop')) {
       throw invalid;
     }
     try {

@@ -168,7 +168,8 @@ class MimoClient {
   /// Requests one JSON object with the defaults and validation of [generateText].
   /// A separate system message requests JSON, preserving [system] and [prompt].
   ///
-  /// Missing, truncated, refused, fenced, malformed or non-object text in
+  /// Choice zero must be an assistant message without a nonblank refusal
+  /// or tool calls. Missing, truncated, fenced, malformed or non-object text in
   /// choice zero throws [MimoInvalidResponseException] without response text.
   /// Calls [fromJson] exactly once on a valid object. Errors from [chat] and
   /// [fromJson] propagate unchanged.

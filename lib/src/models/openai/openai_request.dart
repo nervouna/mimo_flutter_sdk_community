@@ -79,11 +79,13 @@ class OpenAIMessage {
     this.toolCalls,
     this.toolCallId,
     this.reasoningContent,
+    this.refusal,
   });
 
   /// Create a system message.
   OpenAIMessage.system(String text)
       : role = 'system',
+        refusal = null,
         content = text,
         name = null,
         toolCalls = null,
@@ -93,6 +95,7 @@ class OpenAIMessage {
   /// Create a developer message.
   OpenAIMessage.developer(String text)
       : role = 'developer',
+        refusal = null,
         content = text,
         name = null,
         toolCalls = null,
@@ -102,6 +105,7 @@ class OpenAIMessage {
   /// Create a user message with text.
   OpenAIMessage.user(String text)
       : role = 'user',
+        refusal = null,
         content = text,
         name = null,
         toolCalls = null,
@@ -111,6 +115,7 @@ class OpenAIMessage {
   /// Create a user message with multimodal content.
   OpenAIMessage.userContent(List<OpenAIMessageContent> parts)
       : role = 'user',
+        refusal = null,
         content = parts,
         name = null,
         toolCalls = null,
@@ -120,6 +125,7 @@ class OpenAIMessage {
   /// Create an assistant message.
   OpenAIMessage.assistant(String text, {this.reasoningContent})
       : role = 'assistant',
+        refusal = null,
         content = text,
         name = null,
         toolCalls = null,
@@ -130,6 +136,7 @@ class OpenAIMessage {
     required String this.toolCallId,
     required String this.content,
   })  : role = 'tool',
+        refusal = null,
         name = null,
         toolCalls = null,
         reasoningContent = null;
@@ -141,6 +148,9 @@ class OpenAIMessage {
   final String? name;
   final List<OpenAIToolCall>? toolCalls;
   final String? toolCallId;
+
+  /// Provider refusal text, omitted from outgoing messages.
+  final String? refusal;
 
   /// Chain-of-thought content (for thinking mode, preserved across turns).
   final String? reasoningContent;
@@ -189,6 +199,7 @@ class OpenAIMessage {
       toolCalls: toolCalls,
       toolCallId: json['tool_call_id'] as String?,
       reasoningContent: json['reasoning_content'] as String?,
+      refusal: json['refusal'] as String?,
     );
   }
 }

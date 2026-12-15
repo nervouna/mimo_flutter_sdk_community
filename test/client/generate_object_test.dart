@@ -128,6 +128,52 @@ void main() {
     expect(calls, 0);
   });
 
+  for (final scenario in {
+    'explicit refusal': {'refusal': ' private refusal '},
+    'non-assistant role': {'role': 'user'},
+    'tool calls': {
+      'tool_calls': [
+        {
+          'id': 'private-id',
+          'type': 'function',
+          'function': {'name': 'private_tool', 'arguments': '{}'},
+        },
+      ],
+    },
+  }.entries) {
+    test('rejects valid JSON with ${scenario.key} before conversion', () async {
+      final item = choice('{"private":1}', finish: 'stop');
+      (item['message'] as Map<String, dynamic>).addAll(scenario.value);
+      reply([item]);
+      var calls = 0;
+      await expectLater(
+        client.generateObject(prompt: 'City', fromJson: (_) => calls++),
+        throwsA(isA<MimoInvalidResponseException>()
+            .having((e) => e.toString(), 'error', isNot(contains('private')))
+            .having((e) => e.details, 'details', isNull)),
+      );
+      expect(calls, 0);
+    });
+  }
+
+  test('retains refusal only when reading a provider message', () {
+    final message = OpenAIMessage.fromJson({
+      'role': 'assistant',
+      'content': '{}',
+      'refusal': ' declined ',
+    });
+    expect(message.refusal, ' declined ');
+    expect(message.toJson(), {'role': 'assistant', 'content': '{}'});
+    expect(OpenAIMessage.assistant('{}').refusal, isNull);
+  });
+
+  test('accepts a blank refusal on an assistant object', () async {
+    reply([choice('{}', refusal: '  ', finish: 'stop')]);
+    expect(
+        await client.generateObject(prompt: 'City', fromJson: (json) => json),
+        isEmpty);
+  });
+
   test('propagates the original converter exception exactly once', () async {
     reply([choice('{}')]);
     const error = FormatException('missing city');
