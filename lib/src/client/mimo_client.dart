@@ -31,16 +31,43 @@ import 'client_config.dart';
 /// ));
 ///
 /// // Anthropic format
-/// final response = await client.messages(AnthropicMessagesRequest(
+/// final message = await client.messages(AnthropicMessagesRequest(
 ///   model: 'mimo-v2.6-pro',
 ///   maxTokens: 1024,
 ///   messages: [AnthropicMessage.user('Hello')],
 /// ));
+/// client.dispose();
 /// ```
 class MimoClient {
-  MimoClient({required MimoClientConfig config, http.Client? httpClient})
-      : _config = config,
-        _http = MimoHttp(config: config, client: httpClient);
+  /// Uses [httpClient] in preference to any transport supplied in [config].
+  ///
+  /// By default [dispose] closes the selected transport. Set [closeHttpClient]
+  /// to false for a shared transport supplied at either injection site. Its
+  /// owner must close it after all users finish. A transport created by the
+  /// SDK is always closed on disposal.
+  ///
+  /// ```dart
+  /// final client = MimoClient(
+  ///   config: config,
+  ///   httpClient: sharedClient,
+  ///   closeHttpClient: false,
+  /// );
+  /// try {
+  ///   await client.chat(request);
+  /// } finally {
+  ///   client.dispose();
+  /// }
+  /// ```
+  MimoClient({
+    required MimoClientConfig config,
+    http.Client? httpClient,
+    bool closeHttpClient = true,
+  })  : _config = config,
+        _http = MimoHttp(
+          config: config,
+          client: httpClient,
+          closeHttpClient: closeHttpClient,
+        );
 
   /// Creates a client with default settings. A blank [apiKey] throws
   /// [ArgumentError].
@@ -219,7 +246,8 @@ class MimoClient {
 
   // ─── Lifecycle ─────────────────────────────────────────────────────
 
-  /// Close the underlying HTTP client.
+  /// Prevents further sends and closes the transport if owned by this client.
+  /// Safe to call more than once, including when sharing a transport.
   void dispose() {
     _http.dispose();
   }

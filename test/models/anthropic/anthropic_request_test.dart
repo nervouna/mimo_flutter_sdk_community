@@ -125,7 +125,7 @@ void main() {
       expect(json['system'][0]['type'], 'text');
     });
 
-    test('toJson includes all optional fields', () {
+    test('toJson includes all optional fields including legacy stream', () {
       final req = AnthropicMessagesRequest(
         model: 'claude-3',
         maxTokens: 1024,
