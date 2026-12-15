@@ -11,11 +11,31 @@ void main() {
   });
 
   group('MimoModel', () {
-    test('each model has correct id string', () {
-      expect(MimoModel.mimoV2Pro.id, 'mimo-v2-pro');
-      expect(MimoModel.mimoV2Omni.id, 'mimo-v2-omni');
-      expect(MimoModel.mimoV2Flash.id, 'mimo-v2-flash');
-      expect(MimoModel.mimoV2Tts.id, 'mimo-v2-tts');
+    test('preserves legacy names and IDs at their original indices', () {
+      final legacy = MimoModel.values.take(4);
+      expect(legacy.map((model) => model.name), [
+        'mimoV2Pro',
+        'mimoV2Omni',
+        'mimoV2Flash',
+        'mimoV2Tts',
+      ]);
+      expect(legacy.map((model) => model.id), [
+        'mimo-v2-pro',
+        'mimo-v2-omni',
+        'mimo-v2-flash',
+        'mimo-v2-tts',
+      ]);
+    });
+
+    test('maps V2.5 models to their API IDs', () {
+      expect(MimoModel.mimoV25Pro.id, 'mimo-v2.5-pro');
+      expect(MimoModel.mimoV25.id, 'mimo-v2.5');
+      expect(MimoModel.mimoV25Tts.id, 'mimo-v2.5-tts');
+    });
+
+    test('model IDs are unique', () {
+      final ids = MimoModel.values.map((model) => model.id);
+      expect(ids.toSet(), hasLength(MimoModel.values.length));
     });
   });
 
