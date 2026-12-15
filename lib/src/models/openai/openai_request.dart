@@ -112,28 +112,25 @@ class OpenAIMessage {
         reasoningContent = null;
 
   /// Create an assistant message.
-  OpenAIMessage.assistant(String text, {String? reasoningContent})
+  OpenAIMessage.assistant(String text, {this.reasoningContent})
       : role = 'assistant',
         content = text,
         name = null,
         toolCalls = null,
-        toolCallId = null,
-        reasoningContent = reasoningContent;
+        toolCallId = null;
 
   /// Create a tool result message.
   OpenAIMessage.tool({
-    required String toolCallId,
-    required String content,
+    required String this.toolCallId,
+    required String this.content,
   })  : role = 'tool',
-        content = content,
         name = null,
         toolCalls = null,
-        toolCallId = toolCallId,
         reasoningContent = null;
 
   final String role;
 
-  /// String or List<OpenAIMessageContent>.
+  /// String or `List<OpenAIMessageContent>`.
   final dynamic content;
   final String? name;
   final List<OpenAIToolCall>? toolCalls;

@@ -102,7 +102,7 @@ void main() {
     });
 
     test('toJson with list content', () {
-      final c = AnthropicToolResultContent(
+      const c = AnthropicToolResultContent(
         toolUseId: 'toolu_1',
         content: [AnthropicTextContent('result')],
       );
@@ -112,7 +112,7 @@ void main() {
     });
 
     test('toJson with null content', () {
-      final c = AnthropicToolResultContent(
+      const c = AnthropicToolResultContent(
         toolUseId: 'toolu_1',
         content: null,
       );
