@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- Convert a JSON object to a Dart type with `generateObject<T>` and a
+  `fromJson` converter. See `example/typed_object.dart`.
+- Pass registered `MimoTool` callbacks to `generateText` to send local results
+  back to the model for a final answer. See `example/local_tool.dart`.
+  Each model request counts toward `maxSteps` and may incur charges.
+  Validate arguments in your callbacks. Side effects cannot be rolled back.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

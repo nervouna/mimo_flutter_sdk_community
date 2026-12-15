@@ -25,7 +25,7 @@ dart pub add mimo_flutter_sdk_community
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.6.0
+  mimo_flutter_sdk_community: ^0.7.0
 ```
 
 ## 快速上手
@@ -69,6 +69,8 @@ Future<void> main() async {
 | 逐段输出或汇总回复 | `streamText` / `collect()` | [streaming.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/streaming.dart) `--collect` |
 | 两轮对话（可能计费两次） | `startChat` | [conversation.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/conversation.dart) `--cancel` |
 | 描述本地 PNG（必须指定路径） | `imageBase64` | [vision.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/vision.dart) `photo.png` |
+| 将 JSON 转成 Dart 对象 | `generateObject<T>` | [typed_object.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/typed_object.dart) |
+| 调用本地函数并获取回复（最多两次计费请求） | `generateText` | [local_tool.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/local_tool.dart) |
 | 检查工具调用 | `chat` / `chatStream` | [tools.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/tools.dart) `--stream` |
 | 推理 | `OpenAIThinkingConfig` | [thinking.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/thinking.dart) |
 | JSON 对象 | `OpenAIResponseFormat` | [structured_output.dart](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/example/structured_output.dart) |
@@ -130,9 +132,9 @@ await for (final part in client.streamText('Count from one to five.')) {
 
 如需携带历史消息，可构造 `OpenAIChatRequest`，从 `client.chat(request)` 读取可空的 `response.text`，或遍历 `client.chatStream(request).textDeltas()`。两者只取索引 0 的文本，跳过推理、工具和用量信息。没有纯文本时，`generateText` 抛出 `MimoInvalidResponseException`，文本流不输出片段。工具调用请读取原始分块，需要类型化内容块时可选 Anthropic Messages。
 
-### 从 0.5.0 升级到 0.6.0
+### 汇总流式回复
 
-将依赖更新为 `^0.6.0` 并运行 `dart pub get`。自行管理历史时可继续使用 `client.chatStream(request)`。它返回原始分块，不保存对话。需要完整回复时，用 `final reply = await client.chatStream(request).collect();` 一次性读取所有选项、工具调用、推理和末尾的用量。请检查各选项的 `finishReason`，达到令牌上限时仍可能返回结果。若要边显示边汇总，请在同一次监听中将每个分块传给 `OpenAIChatAccumulator.add`，正常结束后调用一次 `finish()`。
+自行管理历史时可继续使用 `client.chatStream(request)`。它返回原始分块，不保存对话。需要完整回复时，用 `final reply = await client.chatStream(request).collect();` 一次性读取所有选项、工具调用、推理和末尾的用量。请检查各选项的 `finishReason`，达到令牌上限时仍可能返回结果。若要边显示边汇总，请在同一次监听中将每个分块传给 `OpenAIChatAccumulator.add`，正常结束后调用一次 `finish()`。
 
 ### 保存和恢复多轮对话
 
@@ -152,7 +154,21 @@ final resumed = client.startChat(maxHistoryTurns: 2)
 
 停止按钮可在流结束前调用 `await subscription.cancel()`，其中 `subscription` 由 `listen` 返回。使用 `await for` 时也可用 `break`。取消或出错后丢弃临时文本，本轮问答均不写入历史。先等待完成或取消，再发送下一条消息、清空、恢复或释放客户端。
 
-### 工具参数
+### 将 JSON 转成 Dart 对象
+
+运行 `dart example/typed_object.dart`。`client.generateObject<City>(prompt: ..., fromJson: City.fromJson)` 启用 JSON 对象模式。选项 0 的回复被拒绝、截断或无法解析为单个 JSON 对象时，SDK 会在转换前抛出 `MimoInvalidResponseException`。示例在 `City.fromJson` 中检查 `city` 是否为非空白字符串。转换器抛出的异常会原样传出，请勿在异常中包含原始数据。需要自行解析时，参见 `structured_output.dart` 中的 `chat` 和 `OpenAIResponseFormat.jsonObject()`。
+
+### 让模型调用本地函数
+
+在可信后端运行 `dart example/local_tool.dart`。模型请求调用 `get_weather` 时，示例检查参数，只接受唯一字段 `city` 且值为 `Beijing`。函数在本地返回固定样例 `{"celsius":21}`，无需联网。SDK 将结果发回模型，`generateText` 返回最终文本。模型也可能直接回答。
+
+- **费用**。`maxSteps` 按模型请求次数计算，默认 5 次。示例设为 2 次，首次请求和最终回复各占一次，都可能计费。一次请求可产生多个调用，每次运行最多执行 32 个回调。若没有剩余请求可提交结果，或整批调用超过剩余额度，SDK 会在执行该批前抛出 `MimoToolException`。
+- **执行权限**。只有你为本次请求流程显式注册的 `MimoTool` 函数才会执行。SDK 在依次执行前对整批调用做结构检查，包括调用类型、唯一 ID、已注册名称和 JSON 对象参数。完整的 JSON Schema 校验、用户授权和超时控制由应用负责。回调或结果编码失败时，SDK 抛出 `MimoToolException` 并停止后续调用。已发生的副作用无法回滚，包括失败调用产生的副作用。
+- **隐私**。只返回允许发给 MiMo 的文本或可编码为 JSON 的值。SDK 会将助手的 `tool_calls` 和随附的 `reasoning_content` 一起回传，再按调用 ID 附上工具结果。手动管理历史时也要保留这些字段。切勿记录推理、参数、结果或原始异常。两个新示例都通过 `runExample` 在密钥缺失或为空白时跳过，仅输出简短错误信息，并在 `finally` 中释放客户端。
+
+### 手动检查工具参数
+
+`dart example/tools.dart` 只检查调用，添加 `--stream` 可查看如何合并参数片段。两种模式都不会执行函数。
 
 对完整调用使用 `call.function.parseArguments()`。它接受 `{}`，遇到无效 JSON 或非对象时抛出 `FormatException`。旧版 `parsedArguments` 在失败时返回空映射。执行前请校验工具名、参数结构和用户权限。
 
