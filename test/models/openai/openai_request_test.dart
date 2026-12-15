@@ -76,7 +76,7 @@ void main() {
     });
 
     test('toJson includes optional fields', () {
-      final msg = OpenAIMessage(
+      const msg = OpenAIMessage(
         role: 'assistant',
         content: 'ok',
         name: 'bot',

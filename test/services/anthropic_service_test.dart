@@ -190,7 +190,7 @@ void main() {
 
   group('AnthropicService.messagesStream', () {
     test('yields AnthropicStreamEvent on success', () async {
-      final sseData =
+      const sseData =
           'event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"m"}}\n\n'
           'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n'
           'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}\n\n'

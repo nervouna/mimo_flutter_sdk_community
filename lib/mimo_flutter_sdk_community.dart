@@ -2,7 +2,7 @@
 ///
 /// Supports OpenAI-compatible and Anthropic-compatible endpoints,
 /// streaming, tool use, multimodal inputs, TTS, and thinking mode.
-library mimo_flutter_sdk_community;
+library;
 
 // Client
 export 'src/client/client_config.dart';

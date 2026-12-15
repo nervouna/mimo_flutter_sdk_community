@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_print
+
 import 'dart:io';
 
 import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
@@ -238,7 +240,7 @@ Future<void> openaiThinking(MimoClient client) async {
     OpenAIChatRequest(
       model: MimoModel.mimoV2Pro.id,
       messages: [OpenAIMessage.user('25 * 47 等于多少？请逐步推理。')],
-      thinking: OpenAIThinkingConfig.enabled(),
+      thinking: const OpenAIThinkingConfig.enabled(),
       maxCompletionTokens: 1024,
     ),
   );
@@ -260,7 +262,7 @@ Future<void> anthropicThinking(MimoClient client) async {
       model: MimoModel.mimoV2Pro.id,
       maxTokens: 2048,
       messages: [AnthropicMessage.user('25 * 47 等于多少？请逐步推理。')],
-      thinking: AnthropicThinkingConfig.enabled(budgetTokens: 1024),
+      thinking: const AnthropicThinkingConfig.enabled(budgetTokens: 1024),
     ),
   );
 
@@ -379,12 +381,12 @@ void configuration() {
   print('=== Configuration ===');
 
   // 全参数配置示例
-  final _ = MimoClientConfig(
+  const _ = MimoClientConfig(
     apiKey: 'your-api-key',
     baseUrl: 'https://api.xiaomimimo.com',
     defaultFormat: MimoApiFormat.openai,
-    connectTimeout: const Duration(seconds: 30),
-    receiveTimeout: const Duration(seconds: 120),
+    connectTimeout: Duration(seconds: 30),
+    receiveTimeout: Duration(seconds: 120),
     headers: {'X-Custom': 'value'},
     // httpClient: customHttpClient, // 可选：自定义 HTTP client
   );
