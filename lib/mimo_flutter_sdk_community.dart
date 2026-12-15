@@ -17,6 +17,7 @@ export 'src/models/openai/openai_content.dart';
 export 'src/models/openai/openai_request.dart';
 export 'src/models/openai/openai_response.dart';
 export 'src/models/openai/openai_tool.dart';
+export 'src/models/openai/responses.dart';
 
 // Anthropic models
 export 'src/models/anthropic/anthropic_chunk.dart';
