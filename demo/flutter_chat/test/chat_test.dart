@@ -141,6 +141,36 @@ void main() {
     await tap(t, 'Send message');
   }
 
+  testWidgets('composer and both chat roles use the Chinese fallback', (
+    t,
+  ) async {
+    await launch(t);
+    const prompt = '你好，MiMo！请介绍一下 Dart。';
+    const reply = '当然可以。';
+    await send(t, prompt);
+    server.delta(reply);
+    server.finish();
+    await t.pumpAndSettle();
+
+    final styles = [
+      t.widget<EditableText>(find.byType(EditableText)).style,
+      for (final message in [prompt, reply])
+        t
+            .widget<RichText>(
+              find.descendant(
+                of: find.text(message),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style!,
+    ];
+    for (final style in styles) {
+      expect(style.fontFamily, isNot('Noto Sans SC'));
+      expect(style.fontFamilyFallback, contains('Noto Sans SC'));
+    }
+  });
+
   testWidgets('starter prompts focus a multiline draft without sending', (
     t,
   ) async {

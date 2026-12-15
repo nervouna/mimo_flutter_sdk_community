@@ -18,3 +18,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - fonts/LICENSE
+    - fonts/NOTICE.txt
+  fonts:
+    - family: Noto Sans SC
+      fonts:
+        - asset: fonts/NotoSansSC-Regular.otf

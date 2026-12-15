@@ -19,6 +19,8 @@ class ChatApp extends StatelessWidget {
     title: 'MiMo Chat',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
+      fontFamily: 'Roboto',
+      fontFamilyFallback: const ['Noto Sans SC'],
       colorScheme: ColorScheme.fromSeed(
         seedColor: indigo,
       ).copyWith(primary: indigo, onSurface: ink, onSurfaceVariant: secondary),

@@ -61,5 +61,16 @@ to avoid sharing prior text.
 From this directory, run `flutter analyze --fatal-infos` and
 `flutter test --reporter expanded`. Tests inject HTTP and media fakes.
 Build with `flutter build web --release --no-web-resources-cdn`.
-The app only uses local fonts, so scripts outside the bundled font’s
-coverage may display missing glyphs.
+
+## Offline Simplified Chinese
+
+Flutter’s bundled Roboto remains the primary font. The composer, including
+transcribed text, and both sides of the conversation fall back to Noto Sans
+SC Regular for Simplified Chinese. The font adds 8,331,336 bytes (7.95 MiB)
+to the demo before compression. The published Dart SDK excludes the demo.
+
+The [font](fonts/NotoSansSC-Regular.otf) and [SIL Open Font License 1.1](fonts/LICENSE)
+are unmodified copies from [notofonts/noto-cjk, Sans2.004](https://github.com/notofonts/noto-cjk/tree/523d033d6cb47f4a80c58a35753646f5c3608a78),
+at `Sans/SubsetOTF/SC/NotoSansSC-Regular.otf` and `LICENSE`. The web build
+includes the license and [Adobe copyright notice](fonts/NOTICE.txt) alongside
+the font. No font CDN is required.
