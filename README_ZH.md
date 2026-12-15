@@ -11,7 +11,7 @@
 
 由社区维护的[小米 MiMo](https://platform.xiaomimimo.com/) **非官方** Dart 客户端。支持流式对话、工具调用、语音合成与转写，可使用 Responses API、OpenAI 兼容接口和 Anthropic 兼容接口。
 
-[快速上手](#快速上手) · [模型](#支持的模型) · [API 参考](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [示例](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [更新日志](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [获取帮助](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
+[快速上手](#快速上手) · [升级到 1.0](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION_ZH.md) · [模型](#支持的模型) · [API 参考](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [示例](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [更新日志](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [获取帮助](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
 
 ## 安装
 
@@ -25,7 +25,7 @@ dart pub add mimo_flutter_sdk_community
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.8.0
+  mimo_flutter_sdk_community: ^1.0.0
 ```
 
 没有密钥也可以直接体验 [Flutter 离线示例](#flutter-集成)。
@@ -49,8 +49,11 @@ Future<void> main() async {
   final client = MimoClient.withApiKey(key);
   try {
     stdout.writeln(await client.generateText('Say hello in two words.'));
+  } on MimoException catch (error) {
+    stderr.writeln('MiMo request failed (HTTP ${error.statusCode ?? "unknown"}).');
+    exitCode = 1;
   } catch (_) {
-    stderr.writeln('MiMo request failed.');
+    stderr.writeln('Example failed. Check the input and response format.');
     exitCode = 1;
   } finally {
     client.dispose();
@@ -59,6 +62,12 @@ Future<void> main() async {
 ```
 
 `generateText` 通过 OpenAI 对话接口默认使用 `mimo-v2.6-flash`。传入 `model: MimoModel.mimoV26Pro.id` 或其他非空白字符串 ID 即可切换。两个文本助手都接受 `system`、`temperature` 和 `maxCompletionTokens`。提示词或模型 ID 为空白时在本地报错。
+
+## 稳定 API
+
+按上例导入 `package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart`。该入口导出的所有公开 API 都遵循语义化版本规范，包括 `OpenAIService`、`AnthropicService`、`AnthropicSseData` 和 `JsonExtractor` 等高级 API。破坏性变更需要升级主版本号。直接导入 `src/` 访问的内部实现不在兼容承诺范围内。
+
+次版本可能增加枚举值。请在 switch 中提供兜底分支，或在升级时检查穷举式 switch。持久化时请保存模型 ID 字符串，避免依赖枚举索引。新 ID 还未加入 `MimoModel` 时也可以直接传入。模型可用性、支持的选项和账号权限由服务端独立决定。
 
 ## 按任务选择接口
 
@@ -140,7 +149,7 @@ await for (final part in client.streamText('Count from one to five.')) {
 
 ### 保存和恢复多轮对话
 
-在可信后端运行 `dart example/conversation.dart`。两轮请求都可能计费。加上 `--cancel` 可在收到首段文本后取消第二轮，已发送的请求仍可能计费。以下代码使用 `dart:convert`，在内存中模拟保存和恢复。
+在可信后端运行 `dart example/conversation.dart`。两轮请求都可能计费。加上 `--cancel` 可在收到首段文本后取消第二轮，已发送的请求仍可能计费。如只体验第一轮及恢复过程，请在快速上手示例中添加 `import 'dart:convert';`，并将 `generateText` 所在行替换为以下代码。
 
 ```dart
 final chat = client.startChat(maxHistoryTurns: 2);
@@ -148,6 +157,7 @@ await chat.sendMessage('Name a planet with rings.');
 final saved = jsonEncode(chat.exportHistory());
 final resumed = client.startChat(maxHistoryTurns: 2)
   ..restoreHistory(jsonDecode(saved));
+stdout.writeln(resumed.history.length);
 ```
 
 每个会话只在内存中保存历史。每次请求都会重发保留的消息，增加令牌用量。`maxHistoryTurns` 按用户和助手消息对淘汰最早的轮次，默认不限轮数。`history` 是只读快照。导出数据包含私密推理，切勿记录或展示，持久化时请加密并按用户隔离。恢复时重新设置系统提示和选项。消息角色或文本无效时，原历史保持不变。空闲时可用 `clear()` 清空会话。
@@ -166,7 +176,7 @@ final resumed = client.startChat(maxHistoryTurns: 2)
 
 - **费用**。`maxSteps` 按模型请求次数计算，默认 5 次。示例设为 2 次，首次请求和最终回复各占一次，都可能计费。一次请求可产生多个调用，每次运行最多执行 32 个回调。若没有剩余请求可提交结果，或整批调用超过剩余额度，SDK 会在执行该批前抛出 `MimoToolException`。
 - **执行权限**。只有你为本次请求流程显式注册的 `MimoTool` 函数才会执行。SDK 在依次执行前对整批调用做结构检查，包括调用类型、唯一 ID、已注册名称和 JSON 对象参数。完整的 JSON Schema 校验、用户授权和超时控制由应用负责。回调或结果编码失败时，SDK 抛出 `MimoToolException` 并停止后续调用。已发生的副作用无法回滚，包括失败调用产生的副作用。
-- **隐私**。只返回允许发给 MiMo 的文本或可编码为 JSON 的值。SDK 会将助手的 `tool_calls` 和随附的 `reasoning_content` 一起回传，再按调用 ID 附上工具结果。手动管理历史时也要保留这些字段。切勿记录推理、参数、结果或原始异常。两个新示例都通过 `runExample` 在密钥缺失或为空白时跳过，仅输出简短错误信息，并在 `finally` 中释放客户端。
+- **隐私**。只返回允许发给 MiMo 的文本或可编码为 JSON 的值。SDK 会将助手的 `tool_calls` 和随附的 `reasoning_content` 一起回传，再按调用 ID 附上工具结果。手动管理历史时也要保留这些字段。切勿记录推理、参数、结果或原始异常。类型转换和本地工具示例都通过 `runExample` 在密钥缺失或为空白时跳过，仅输出简短错误信息，并在 `finally` 中释放客户端。
 
 ### 手动检查工具参数
 
@@ -180,7 +190,7 @@ final resumed = client.startChat(maxHistoryTurns: 2)
 
 ### 语音合成 (TTS)
 
-默认模型为 `mimo-v2.5-tts`。客户端将文本作为 assistant 消息发送到对话补全接口，并解码 `choices[0].message.audio.data`。返回的字节可直接写入文件。以下示例使用默认音色（`mimo_default`）和 WAV 格式。
+默认模型为 `mimo-v2.5-tts`。客户端将文本作为 assistant 消息发送到对话补全接口，并解码 `choices[0].message.audio.data`。返回的字节可直接写入文件。将快速上手中的 `generateText` 所在行替换为以下代码，即可用默认音色（`mimo_default`）合成 WAV 音频。此操作会覆盖 `output.wav`。
 
 ```dart
 final audioBytes = await client.tts(
@@ -234,7 +244,7 @@ flutter pub get
 flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=7357 --no-web-resources-cdn
 ```
 
-用 Chrome 打开 <http://127.0.0.1:7357>。后端默认为 **Offline demo**。发送提示词即可看到流式示例回复，可附一张不超过 1 MiB 的 PNG 或 JPEG。录音最长 60 秒，也可上传不超过 5 MiB 的 WAV 或 MP3 获取示例转写。播放回复可听到 WAV 提示音。
+用 Chrome 打开 `http://127.0.0.1:7357`。后端默认为 **Offline demo**。发送提示词即可看到流式示例回复，可附一张不超过 1 MiB 的 PNG 或 JPEG。录音最长 60 秒，也可上传不超过 5 MiB 的 WAV 或 MP3 获取示例转写。播放回复可听到 WAV 提示音。
 
 界面在内存中保留最近十轮完整问答并重发其文本，后端不保存历史。切换模式前请刷新页面或选择 **New conversation** 清空记录。如需在线体验，仅在后端环境中设置 `MIMO_API_KEY`，在终端 1 用 `dart run bin/server.dart --live` 重启后端并点击状态标记刷新。文本、历史、图片和音频可能发给 MiMo，重试、语音等请求都可能计费。
 
@@ -271,37 +281,9 @@ Future<void> main() async {
 
 通过 `MimoClient(config: config)` 传入 `MimoClientConfig` 可设置 `baseUrl`、`headers` 和超时。用 `MimoClient(config: config, httpClient: transport)` 注入 HTTP 客户端。默认情况下 `dispose()` 会关闭传输客户端。调用方法决定实际请求模式，流式使用 `chatStream` 或 `messagesStream`，单次返回使用 `chat` 或 `messages`。
 
-### 从 0.4.0 升级
+### 从 0.4.0 或 0.8.0 升级
 
-**已发布的 0.5.0 至 0.8.0 版本**已将 `OpenAIChatRequest.stream`、`AnthropicMessagesRequest.stream` 和 `MimoClientConfig.httpClient` 标记为弃用，但仍接受对应的构造参数。直接调用 `toJson()` 时会保留传入的 `stream` 值，默认值为 `false`。SDK 实际发送的 `stream` 值始终由调用的方法决定。只有在未向 `MimoClient` 直接传入 HTTP 客户端时，SDK 才会使用配置中的客户端。
-
-**本分支的 v1 API** 已移除上述三个字段及其对应的构造参数。使用 OpenAI 时，调用 `chat` 获取单次响应，调用 `chatStream` 获取流式响应。使用 Anthropic 时，对应的方法是 `messages` 和 `messagesStream`。这两种请求每次调用 `toJson()` 都会返回一个新的 Map，其中 `stream` 为 `false`。如果需要手动构建流式 HTTP 请求，请在返回的 Map 中修改该值。
-
-```dart
-final body = request.toJson()..['stream'] = true;
-```
-
-通过 `MimoClient(config: config, httpClient: transport)` 注入 HTTP 客户端。默认情况下，`dispose()` 只会关闭注入的客户端一次。若要让共享客户端保持打开状态，请设置 `closeHttpClient: false`。运行 `dart pub add http` 后，可用以下函数借用后端已有的客户端。
-
-```dart
-import 'package:http/http.dart' as http;
-import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
-
-Future<String> ask(http.Client transport, String key, String prompt) async {
-  final client = MimoClient(
-    config: MimoClientConfig(apiKey: key),
-    httpClient: transport,
-    closeHttpClient: false,
-  );
-  try {
-    return await client.generateText(prompt);
-  } finally {
-    client.dispose();
-  }
-}
-```
-
-所有使用方结束后，由所有者调用 `transport.close()`。SDK 自行创建的客户端始终由 SDK 关闭。
+1.0.0 移除了 `OpenAIChatRequest.stream`、`AnthropicMessagesRequest.stream` 和 `MimoClientConfig.httpClient`。请删除流式参数，改为向 `MimoClient` 注入 HTTP 客户端。借用共享客户端时设置 `closeHttpClient: false`，由所有者负责关闭。[迁移指南](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION_ZH.md)提供升级前后的代码对照、手动构造 JSON 的方法以及自 0.4.0 以来的错误处理变化。
 
 ### 从 0.3.0 升级
 

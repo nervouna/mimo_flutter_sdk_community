@@ -11,7 +11,7 @@
 
 An **unofficial**, community-maintained Dart client for [Xiaomi MiMo](https://platform.xiaomimimo.com/). Stream chat replies, call tools, synthesize speech or transcribe audio. Use the Responses API or the OpenAI-compatible and Anthropic-compatible endpoints.
 
-[Quick start](#quick-start) · [Models](#supported-models) · [API reference](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [Examples](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [Changelog](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [Support](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
+[Quick start](#quick-start) · [Upgrade to 1.0](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION.md) · [Models](#supported-models) · [API reference](https://pub.dev/documentation/mimo_flutter_sdk_community/latest/) · [Examples](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/example) · [Changelog](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md) · [Support](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/SUPPORT.md)
 
 ## Installation
 
@@ -25,7 +25,7 @@ Alternatively, add this dependency to your project’s `pubspec.yaml` and run `d
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.8.0
+  mimo_flutter_sdk_community: ^1.0.0
 ```
 
 To try chat without a key, skip to the [offline Flutter demo](#flutter-integration).
@@ -49,8 +49,11 @@ Future<void> main() async {
   final client = MimoClient.withApiKey(key);
   try {
     stdout.writeln(await client.generateText('Say hello in two words.'));
+  } on MimoException catch (error) {
+    stderr.writeln('MiMo request failed (HTTP ${error.statusCode ?? "unknown"}).');
+    exitCode = 1;
   } catch (_) {
-    stderr.writeln('MiMo request failed.');
+    stderr.writeln('Example failed. Check the input and response format.');
     exitCode = 1;
   } finally {
     client.dispose();
@@ -59,6 +62,12 @@ Future<void> main() async {
 ```
 
 `generateText` uses OpenAI chat with `mimo-v2.6-flash`. Pass `model: MimoModel.mimoV26Pro.id` or another nonblank string ID to override it. Both text helpers accept `system`, `temperature` and `maxCompletionTokens`. Blank prompts and model IDs fail locally.
+
+## Stable API
+
+Import `package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart` as above. All public exports follow semantic versioning, including advanced APIs such as `OpenAIService`, `AnthropicService`, `AnthropicSseData` and `JsonExtractor`. Breaking changes require a new major version. Direct `src/` imports are internal.
+
+Minor releases may add enum values. Include a fallback in switches or revisit exhaustive switches on upgrade. Store model ID strings instead of enum indices. You can pass new IDs before they appear in `MimoModel`. The provider controls model availability, supported options and account access independently of SDK versions.
 
 ## Choose a task
 
@@ -140,7 +149,7 @@ If you manage history yourself, keep using `client.chatStream(request)`. It emit
 
 ### Saving and resuming a conversation
 
-Run `dart example/conversation.dart` on a trusted backend. Both requests may be billed. Add `--cancel` to cancel the second turn after its first delta. Cancellation may still incur charges. This excerpt uses `dart:convert` to simulate storage in memory.
+Run `dart example/conversation.dart` on a trusted backend. Both requests may be billed. Add `--cancel` to cancel the second turn after its first delta. Cancellation may still incur charges. To try just the first turn and restore, add `import 'dart:convert';` to the quick start and replace its `generateText` line with this code.
 
 ```dart
 final chat = client.startChat(maxHistoryTurns: 2);
@@ -148,6 +157,7 @@ await chat.sendMessage('Name a planet with rings.');
 final saved = jsonEncode(chat.exportHistory());
 final resumed = client.startChat(maxHistoryTurns: 2)
   ..restoreHistory(jsonDecode(saved));
+stdout.writeln(resumed.history.length);
 ```
 
 Each session holds history in memory and resends retained messages on every turn, increasing token usage. `maxHistoryTurns` evicts the oldest user/assistant pairs. The default is unbounded. `history` is a read-only snapshot. Exports include private reasoning. Never log or display them. Encrypt persisted copies and isolate them by user. Reapply the system prompt and options when restoring. Invalid roles or text leave existing history intact. Use `clear()` while idle to forget the session’s turns.
@@ -166,7 +176,7 @@ Run `dart example/local_tool.dart` on a trusted backend. When the model requests
 
 - **Cost.** `maxSteps` counts model requests and defaults to 5. The example sets it to 2 for the initial request and final reply. Both may be billed. One request can produce multiple calls, with a limit of 32 callbacks per run. If no follow-up request remains or the batch exceeds the remaining callback budget, the SDK throws `MimoToolException` before running that batch.
 - **Execution.** Only functions you explicitly register as `MimoTool` instances for this run can execute. Before running callbacks in order, the SDK checks the entire batch structurally for function calls, unique IDs, registered names and JSON object arguments. Your application must enforce the full JSON schema, user permissions and timeouts. Callback or result encoding failures raise `MimoToolException` and stop later calls. Side effects cannot be rolled back, including those of a failing callback.
-- **Privacy.** Return only text or JSON-encodable values you can share with MiMo. The SDK sends the assistant’s `tool_calls` back with any accompanying `reasoning_content`, followed by tool results matched by call ID. Preserve these fields when managing history manually. Never log reasoning, arguments, results or raw exceptions. Both new examples use `runExample` to skip missing or blank keys, report sanitized failures and dispose the client in `finally`.
+- **Privacy.** Return only text or JSON-encodable values you can share with MiMo. The SDK sends the assistant’s `tool_calls` back with any accompanying `reasoning_content`, followed by tool results matched by call ID. Preserve these fields when managing history manually. Never log reasoning, arguments, results or raw exceptions. The typed object and local tool examples use `runExample` to skip missing or blank keys, report sanitized failures and dispose the client in `finally`.
 
 ### Inspect tool arguments manually
 
@@ -180,7 +190,7 @@ Call `finish()` after the choice ends normally. It throws `StateError` for missi
 
 ### Text-to-speech (TTS)
 
-The default model is `mimo-v2.5-tts`. The client submits the text as an assistant message to chat completions and decodes `choices[0].message.audio.data`. Write the returned bytes directly. This example selects the default voice (`mimo_default`) and WAV output.
+The default model is `mimo-v2.5-tts`. The client submits the text as an assistant message to chat completions and decodes `choices[0].message.audio.data`. Write the returned bytes directly. Replace the quick start’s `generateText` line with this example to write WAV output using the default voice (`mimo_default`). This overwrites `output.wav`.
 
 ```dart
 final audioBytes = await client.tts(
@@ -234,7 +244,7 @@ flutter pub get
 flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=7357 --no-web-resources-cdn
 ```
 
-Open <http://127.0.0.1:7357> in Chrome. **Offline demo** is the default. Send a prompt with an optional PNG or JPEG (one, up to 1 MiB) for a streamed sample reply. Record up to 60 seconds or upload WAV or MP3 (up to 5 MiB) for a sample transcript. Play a reply to hear a WAV chime.
+Open `http://127.0.0.1:7357` in Chrome. **Offline demo** is the default. Send a prompt with an optional PNG or JPEG (one, up to 1 MiB) for a streamed sample reply. Record up to 60 seconds or upload WAV or MP3 (up to 5 MiB) for a sample transcript. Play a reply to hear a WAV chime.
 
 The UI keeps up to ten completed exchanges in memory and resends their text. The backend saves no history. Reload or choose **New conversation** before switching modes. For live use, set `MIMO_API_KEY` only in the backend environment, restart terminal 1’s server with `dart run bin/server.dart --live` and refresh the status badge. Text, history, images and audio can reach MiMo. Requests including retries and speech may cost money.
 
@@ -271,37 +281,9 @@ Future<void> main() async {
 
 For custom `baseUrl`, `headers` or timeouts, pass `MimoClientConfig` to `MimoClient(config: config)`. Inject HTTP clients via `MimoClient(config: config, httpClient: transport)`. Disposal closes the transport by default. Choose `chatStream` or `messagesStream` for streaming and `chat` or `messages` for a single result. The method controls the wire mode.
 
-### Upgrading from 0.4.0
+### Upgrading from 0.4.0 or 0.8.0
 
-**Published versions 0.5.0 through 0.8.0** deprecated `OpenAIChatRequest.stream`, `AnthropicMessagesRequest.stream` and `MimoClientConfig.httpClient`, but still accepted their constructor parameters. Direct calls to `toJson()` preserved the supplied `stream` value, defaulting to `false`. The SDK method always determined the outgoing flag. The HTTP client in the config was a fallback when none was passed directly to `MimoClient`.
-
-**The v1 API on this branch** removes all three fields and their corresponding constructor parameters. For OpenAI, use `chat` for a single response or `chatStream` for streaming. For Anthropic, use `messages` or `messagesStream`, respectively. Both request types return a fresh map with `stream` set to `false` on every call to `toJson()`. If you build a streaming HTTP request manually, override the flag on that map.
-
-```dart
-final body = request.toJson()..['stream'] = true;
-```
-
-Inject the HTTP client with `MimoClient(config: config, httpClient: transport)`. By default, `dispose()` closes the injected client once. Set `closeHttpClient: false` to keep a shared client open. Run `dart pub add http` to use this helper with an existing backend transport.
-
-```dart
-import 'package:http/http.dart' as http;
-import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
-
-Future<String> ask(http.Client transport, String key, String prompt) async {
-  final client = MimoClient(
-    config: MimoClientConfig(apiKey: key),
-    httpClient: transport,
-    closeHttpClient: false,
-  );
-  try {
-    return await client.generateText(prompt);
-  } finally {
-    client.dispose();
-  }
-}
-```
-
-The owner must call `transport.close()` after all users finish. The SDK always closes transports it creates.
+1.0.0 removes `OpenAIChatRequest.stream`, `AnthropicMessagesRequest.stream` and `MimoClientConfig.httpClient`. Delete the flags and move any HTTP client to `MimoClient`. For a shared transport set `closeHttpClient: false` and let its owner close it. See the [migration guide](https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/MIGRATION.md) for before and after examples, manual JSON and changes to error handling since 0.4.0.
 
 ### Upgrading from 0.3.0
 

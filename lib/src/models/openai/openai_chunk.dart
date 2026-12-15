@@ -21,7 +21,12 @@ class OpenAIChunk {
   final String object;
   final int created;
   final String model;
+
+  /// Changes for this event. A trailing usage report can have no choices.
   final List<OpenAIChunkChoice> choices;
+
+  /// Token counts if included in this event. A null value says nothing
+  /// about earlier or later usage reports.
   final OpenAIUsage? usage;
 
   factory OpenAIChunk.fromJson(Map<String, dynamic> json) {
@@ -280,8 +285,16 @@ class OpenAIChunkChoice {
     this.finishReason,
   });
 
+  /// Groups updates to the same choice even when alternatives interleave.
   final int index;
+
+  /// Incremental fields for this choice. Process them even when this event
+  /// also carries a finish reason.
   final OpenAIDelta delta;
+
+  /// Null until a reason is supplied for this choice. A reason ends that
+  /// choice for [OpenAIChatAccumulator]. Continue reading other choices and
+  /// trailing usage. A collected `length` result can be incomplete.
   final String? finishReason;
 
   factory OpenAIChunkChoice.fromJson(Map<String, dynamic> json) {
@@ -305,10 +318,14 @@ class OpenAIDelta {
     this.audio,
   });
 
+  /// Role when supplied. A role-only event can precede any text.
   final String? role;
+
+  /// Text fragment to append verbatim, preserving whitespace. Null if the
+  /// event has no text for this choice.
   final String? content;
 
-  /// Thinking mode: chain-of-thought token.
+  /// Reasoning fragment. Keep it private and separate from [content].
   final String? reasoningContent;
 
   /// Legacy view of entries with all call fields in this event. Even when
@@ -319,7 +336,7 @@ class OpenAIDelta {
   /// Feed these to one [OpenAIToolCallAccumulator] per choice index.
   final List<OpenAIToolCallDelta>? toolCallDeltas;
 
-  /// TTS audio delta.
+  /// Audio fragment. [OpenAIChatAccumulator] supports audio for one choice.
   final OpenAIDeltaAudio? audio;
 
   factory OpenAIDelta.fromJson(Map<String, dynamic> json) {
@@ -366,7 +383,12 @@ class OpenAIDeltaAudio {
   const OpenAIDeltaAudio({this.id, this.data, this.transcript});
 
   final String? id;
+
+  /// Each fragment must decode independently as Base64 when collecting.
+  /// Join decoded bytes to avoid padding between fragments.
   final String? data;
+
+  /// Transcript fragment appended in arrival order, separately from audio.
   final String? transcript;
 
   factory OpenAIDeltaAudio.fromJson(Map<String, dynamic> json) {

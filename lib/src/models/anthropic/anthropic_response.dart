@@ -17,10 +17,21 @@ class AnthropicMessagesResponse {
   final String id;
   final String type;
   final String role;
+
+  /// Blocks in response order. Select [AnthropicTextContent] for display
+  /// and handle tool requests and thinking blocks separately.
   final List<AnthropicContent> content;
   final String model;
+
+  /// Raw `stop_reason` if supplied. Distinguish `end_turn` from a token
+  /// limit (`max_tokens`) or a request for a tool (`tool_use`).
   final String? stopReason;
+
+  /// Matched stop string when reported separately from [stopReason].
   final String? stopSequence;
+
+  /// Null when this message carries no accounting. During streaming check
+  /// later `message_delta` events for additional counts.
   final AnthropicUsage? usage;
 
   factory AnthropicMessagesResponse.fromJson(Map<String, dynamic> json) {
@@ -42,7 +53,9 @@ class AnthropicMessagesResponse {
   }
 }
 
-/// Token usage information for Anthropic.
+/// Provider token counts. Each field is independently optional. For example,
+/// an output count can arrive without an input count. Missing counts are
+/// unknown and should not be treated as zero.
 class AnthropicUsage {
   const AnthropicUsage({
     this.inputTokens,
