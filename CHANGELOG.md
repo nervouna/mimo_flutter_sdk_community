@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-15
+
+### Added
+
+- Try streaming chat, images, transcription and speech playback in the
+  [Flutter web demo](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo).
+  Its local Dart backend runs offline by default without a MiMo account.
+  Live requests are opt-in and may incur charges.
+- A separate demo workflow tests both packages, exercises the Flutter gateway
+  against the offline backend and builds the release web app. The published
+  SDK remains Dart-only with no API changes.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

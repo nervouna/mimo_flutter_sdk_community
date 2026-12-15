@@ -15,7 +15,7 @@
 
 ## 安装
 
-在可信后端的 Dart 项目根目录运行以下命令。新建项目时，先运行 `dart create -t console mimo_demo`，再运行 `cd mimo_demo`。
+SDK 只需 Dart 3。在可信后端的 Dart 项目根目录运行以下命令。新建项目时，先运行 `dart create -t console mimo_demo`，再运行 `cd mimo_demo`。
 
 ```sh
 dart pub add mimo_flutter_sdk_community
@@ -25,8 +25,10 @@ dart pub add mimo_flutter_sdk_community
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^0.7.0
+  mimo_flutter_sdk_community: ^0.8.0
 ```
+
+没有密钥也可以直接体验 [Flutter 离线示例](#flutter-集成)。
 
 ## 快速上手
 
@@ -60,7 +62,7 @@ Future<void> main() async {
 
 ## 按任务选择接口
 
-在仓库根目录运行 `dart example/chat.dart`，或换成下表中的文件。密钥缺失或为空白时会正常跳过。除特别说明外，设置密钥后每次运行可能产生一次请求费用。请仅使用可向 MiMo 分享的输入。
+在仓库根目录先运行 `dart pub get`，再运行 `dart example/chat.dart`，或换成下表中的文件。密钥缺失或为空白时会正常跳过。除特别说明外，设置密钥后每次运行可能产生一次请求费用。请仅使用可向 MiMo 分享的输入。
 
 | 任务 | 接口 | 示例和可选参数 |
 |---|---|---|
@@ -212,7 +214,31 @@ TTS 的非空白 `modelId` 优先于 `model` 枚举。运行 `dart example/speec
 
 ### Flutter 集成
 
-**Flutter → 需要身份验证的自有后端 → MiMo**。通过 HTTPS 发送提示词。在后端检查用户额度、输入大小和允许使用的模型，仅向界面转发文本片段。连接断开时取消上游订阅。服务端可复用客户端，关闭服务时调用 `dispose()`。[Flutter 教程](https://github.com/nervouna/mimo_flutter_sdk_community/issues/42) 仍在计划中。
+按[离线教程](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo#中文指南)体验对话，无需 MiMo 账号。[Flutter 网页](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo/flutter_chat)只访问 `http://127.0.0.1:8787` 上的[本地 Dart 后端](https://github.com/nervouna/mimo_flutter_sdk_community/tree/main/demo/backend)，仅由后端调用 MiMo。
+
+运行示例需要 Chrome 和支持 Web 的稳定版 Flutter。Flutter 自带 Dart。执行 `git clone https://github.com/nervouna/mimo_flutter_sdk_community.git`，在克隆后的仓库根目录打开两个终端。
+
+**终端 1** 启动后端并保持运行。
+
+```sh
+cd demo/backend
+dart pub get
+dart run bin/server.dart
+```
+
+**终端 2** 启动界面。
+
+```sh
+cd demo/flutter_chat
+flutter pub get
+flutter run -d web-server --release --web-hostname=127.0.0.1 --web-port=7357 --no-web-resources-cdn
+```
+
+用 Chrome 打开 <http://127.0.0.1:7357>。后端默认为 **Offline demo**。发送提示词即可看到流式示例回复，可附一张不超过 1 MiB 的 PNG 或 JPEG。录音最长 60 秒，也可上传不超过 5 MiB 的 WAV 或 MP3 获取示例转写。播放回复可听到 WAV 提示音。
+
+界面在内存中保留最近十轮完整问答并重发其文本，后端不保存历史。切换模式前请刷新页面或选择 **New conversation** 清空记录。如需在线体验，仅在后端环境中设置 `MIMO_API_KEY`，在终端 1 用 `dart run bin/server.dart --live` 重启后端并点击状态标记刷新。文本、历史、图片和音频可能发给 MiMo，重试、语音等请求都可能计费。
+
+示例仅限本机回环地址，其他本机程序也能访问。生产后端需要 HTTPS、身份验证、授权、配额、输入校验、超时和密钥保护。连接断开时取消上游订阅，服务关闭时释放 SDK 客户端。
 
 ### 本地测试
 
@@ -300,8 +326,8 @@ MIMO_BASE_URL=https://api.xiaomimimo.com dart tool/live_check.dart
 
 ## 环境要求
 
-- Dart SDK >= 3.0.0
-- 有效的 Xiaomi MiMo API key，前往 [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) 获取
+- Dart SDK >= 3.0.0 且 < 4.0.0
+- 仅在线请求需要 Xiaomi MiMo API 密钥，可前往 [platform.xiaomimimo.com](https://platform.xiaomimimo.com/) 获取
 
 CI 在 Dart 3.0.0 和稳定版上运行测试。稳定版任务还会执行静态分析和导入边界检查，并将 `lib/` 的 LCOV 覆盖率报告上传为 GitHub Actions 构件。
 
