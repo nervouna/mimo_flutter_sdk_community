@@ -17,6 +17,8 @@ import '../services/openai_service.dart';
 import '../services/responses_service.dart';
 import 'client_config.dart';
 
+part 'chat_session.dart';
+
 /// Unified client for the Xiaomi MIMO LLM API.
 ///
 /// Supports both OpenAI-compatible and Anthropic-compatible endpoints.
@@ -96,6 +98,41 @@ class MimoClient {
 
   // ─── OpenAI-compatible endpoints ────────────────────────────────────
 
+  /// Starts an independent text conversation with [generateText] defaults.
+  ///
+  /// A nonblank [model] overrides [MimoModel.mimoV26Flash]. The [system]
+  /// prompt, when supplied, precedes the history once per request. Both
+  /// [maxCompletionTokens] and [maxHistoryTurns] must be positive if set.
+  /// By default the session retains all completed turns in memory.
+  ///
+  /// Keep this client open while using the session. See [ChatSession] for
+  /// how to manage sensitive history, concurrent sends and cancellation.
+  ChatSession startChat({
+    String? model,
+    String? system,
+    double? temperature,
+    int? maxCompletionTokens,
+    int? maxHistoryTurns,
+  }) {
+    if (model != null && model.trim().isEmpty) {
+      throw ArgumentError('model cannot be blank.');
+    }
+    if (maxCompletionTokens != null && maxCompletionTokens <= 0) {
+      throw ArgumentError.value(maxCompletionTokens, 'maxCompletionTokens');
+    }
+    if (maxHistoryTurns != null && maxHistoryTurns <= 0) {
+      throw ArgumentError.value(maxHistoryTurns, 'maxHistoryTurns');
+    }
+    return ChatSession._(
+      this,
+      model: model ?? MimoModel.mimoV26Flash.id,
+      system: system,
+      temperature: temperature,
+      maxCompletionTokens: maxCompletionTokens,
+      maxHistoryTurns: maxHistoryTurns,
+    );
+  }
+
   /// Returns plain text from choice zero, using [MimoModel.mimoV26Flash]
   /// unless a custom [model] ID is supplied. An optional [system] message
   /// precedes the user [prompt]. Blank prompts or model IDs throw [ArgumentError].
@@ -152,6 +189,7 @@ class MimoClient {
 
   OpenAIChatRequest _textRequest(
     String prompt, {
+    List<OpenAIMessage> history = const [],
     required String? model,
     required String? system,
     required double? temperature,
@@ -165,6 +203,7 @@ class MimoClient {
       model: model ?? MimoModel.mimoV26Flash.id,
       messages: [
         if (system != null) OpenAIMessage.system(system),
+        ...history,
         OpenAIMessage.user(prompt),
       ],
       temperature: temperature,
