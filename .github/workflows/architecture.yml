@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check-imports:
     runs-on: ubuntu-latest
@@ -17,4 +20,21 @@ jobs:
       - run: dart pub get
       - run: dart analyze --fatal-infos
       - run: dart tool/check_imports.dart
+      - run: dart test --coverage=coverage
+      - run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
+      - run: test -s coverage/lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dart-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+
+  minimum-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.0.0'
+      - run: dart pub get
       - run: dart test
