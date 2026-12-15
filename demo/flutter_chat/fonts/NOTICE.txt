@@ -1,0 +1,6 @@
+Noto Sans SC Regular
+© 2014-2021 Adobe (http://www.adobe.com/).
+
+Distributed unmodified under the SIL Open Font License 1.1 (see LICENSE).
+Source (Sans2.004)
+https://github.com/notofonts/noto-cjk/blob/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/SubsetOTF/SC/NotoSansSC-Regular.otf
