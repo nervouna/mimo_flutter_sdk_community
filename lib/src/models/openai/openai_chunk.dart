@@ -37,6 +37,26 @@ class OpenAIChunk {
   }
 }
 
+/// Plain text access for chat streams, as in `client.chatStream(request).textDeltas()`.
+extension OpenAITextDeltas on Stream<OpenAIChunk> {
+  /// Emits nonempty content fragments from choice index zero as they arrive.
+  /// Preserves whitespace, stream errors and cancellation. Reasoning, tool
+  /// calls, audio and usage metadata contribute no text.
+  ///
+  /// ```dart
+  /// await for (final part in client.chatStream(request).textDeltas()) {
+  ///   print(part);
+  /// }
+  /// ```
+  Stream<String> textDeltas() => expand((chunk) sync* {
+        for (final choice in chunk.choices) {
+          if (choice.index != 0) continue;
+          final content = choice.delta.content;
+          if (content != null && content.isNotEmpty) yield content;
+        }
+      });
+}
+
 /// A choice in a streaming chunk.
 class OpenAIChunkChoice {
   const OpenAIChunkChoice({

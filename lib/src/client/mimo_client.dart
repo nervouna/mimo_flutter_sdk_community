@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
+import '../errors/mimo_exception.dart';
 import '../models/anthropic/anthropic_chunk.dart';
 import '../models/anthropic/anthropic_request.dart';
 import '../models/anthropic/anthropic_response.dart';
@@ -41,6 +42,22 @@ class MimoClient {
       : _config = config,
         _http = MimoHttp(config: config, client: httpClient);
 
+  /// Creates a client with default settings. A blank [apiKey] throws
+  /// [ArgumentError].
+  ///
+  /// ```dart
+  /// final client = MimoClient.withApiKey(apiKey);
+  /// try {
+  ///   print(await client.generateText('What is a lunar eclipse?'));
+  /// } finally {
+  ///   client.dispose();
+  /// }
+  /// ```
+  factory MimoClient.withApiKey(String apiKey) {
+    if (apiKey.trim().isEmpty) throw ArgumentError('apiKey cannot be blank.');
+    return MimoClient(config: MimoClientConfig(apiKey: apiKey));
+  }
+
   final MimoClientConfig _config;
   final MimoHttp _http;
   late final _openaiService = OpenAIService.withHttp(_http);
@@ -51,6 +68,82 @@ class MimoClient {
   MimoClientConfig get config => _config;
 
   // ─── OpenAI-compatible endpoints ────────────────────────────────────
+
+  /// Returns plain text from choice zero, using [MimoModel.mimoV26Flash]
+  /// unless a custom [model] ID is supplied. An optional [system] message
+  /// precedes the user [prompt]. Blank prompts or model IDs throw [ArgumentError].
+  /// Throws [MimoInvalidResponseException] if there is no nonempty text.
+  ///
+  /// ```dart
+  /// final answer = await client.generateText('Why is the sky blue?',
+  ///     system: 'Answer in one sentence.', maxCompletionTokens: 80);
+  /// ```
+  Future<String> generateText(
+    String prompt, {
+    String? model,
+    String? system,
+    double? temperature,
+    int? maxCompletionTokens,
+  }) async {
+    final response = await chat(_textRequest(
+      prompt,
+      model: model,
+      system: system,
+      temperature: temperature,
+      maxCompletionTokens: maxCompletionTokens,
+    ));
+    return response.text ??
+        (throw const MimoInvalidResponseException(
+          'Chat choice 0 has no plain text content.',
+        ));
+  }
+
+  /// Streams plain text fragments from choice zero with the same options
+  /// and defaults as [generateText]. Blank prompts or model IDs throw
+  /// [ArgumentError] immediately. A text-free response emits no fragments.
+  ///
+  /// ```dart
+  /// await for (final part in client.streamText('Tell a story', temperature: 0.7)) {
+  ///   print(part);
+  /// }
+  /// ```
+  Stream<String> streamText(
+    String prompt, {
+    String? model,
+    String? system,
+    double? temperature,
+    int? maxCompletionTokens,
+  }) {
+    return chatStream(_textRequest(
+      prompt,
+      model: model,
+      system: system,
+      temperature: temperature,
+      maxCompletionTokens: maxCompletionTokens,
+    )).textDeltas();
+  }
+
+  OpenAIChatRequest _textRequest(
+    String prompt, {
+    required String? model,
+    required String? system,
+    required double? temperature,
+    required int? maxCompletionTokens,
+  }) {
+    if (prompt.trim().isEmpty) throw ArgumentError('prompt cannot be blank.');
+    if (model != null && model.trim().isEmpty) {
+      throw ArgumentError('model cannot be blank.');
+    }
+    return OpenAIChatRequest(
+      model: model ?? MimoModel.mimoV26Flash.id,
+      messages: [
+        if (system != null) OpenAIMessage.system(system),
+        OpenAIMessage.user(prompt),
+      ],
+      temperature: temperature,
+      maxCompletionTokens: maxCompletionTokens,
+    );
+  }
 
   /// Non-streaming chat completion (OpenAI format).
   Future<OpenAIChatResponse> chat(OpenAIChatRequest request) {
@@ -85,16 +178,25 @@ class MimoClient {
 
   /// Synthesizes [input] with optional style [instructions].
   /// A nonblank [voiceId] takes precedence over [voice].
+  /// A supplied [modelId] overrides [model] and must be nonblank.
+  ///
+  /// ```dart
+  /// final bytes = await client.tts(input: 'Hello', modelId: speechModelId);
+  /// ```
   Future<List<int>> tts({
     required String input,
     MimoModel model = MimoModel.mimoV25Tts,
+    String? modelId,
     String? voiceId,
     String? instructions,
     TtsVoice voice = TtsVoice.mimoDefault,
     TtsAudioFormat format = TtsAudioFormat.wav,
-  }) {
+  }) async {
+    if (modelId != null && modelId.trim().isEmpty) {
+      throw ArgumentError('modelId cannot be blank.');
+    }
     return _openaiService.tts(
-      model: model.id,
+      model: modelId ?? model.id,
       input: input,
       voice: voice.value,
       voiceId: voiceId,
