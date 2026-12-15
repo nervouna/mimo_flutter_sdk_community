@@ -13,17 +13,50 @@ jobs:
   check-imports:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
       - run: dart pub get
       - run: dart analyze --fatal-infos
       - run: dart tool/check_imports.dart
+      - run: dart tool/check_consumer.dart
+      - name: Validate the package without publishing
+        shell: bash
+        run: |
+          status=0
+          output=$(dart pub publish --dry-run 2>&1) || status=$?
+          if (( status == 0 )); then
+            echo "Package dry run passed."
+            exit 0
+          fi
+
+          # Only accept pub's validation status and one exact duplicate warning.
+          # Strip routine progress and archive entries, keeping all diagnostics.
+          version=$(awk '$1 == "version:" {print $2}' pubspec.yaml)
+          diagnostics=$(sed -E '
+            /^$/d
+            /^Resolving dependencies\.\.\.$/d
+            /^Downloading packages\.\.\.$/d
+            /^Got dependencies!$/d
+            /^Publishing mimo_flutter_sdk_community [^ ]+ to https:\/\/pub\.dev:$/d
+            /^(│   |    )*(├──|└──) /d
+            /^Total compressed archive size: [0-9.]+ [KM]?B\.$/d
+            /^The server may enforce additional checks\.$/d
+          ' <<< "$output")
+          expected="Package validation found the following potential issue:
+          * Version $version of package mimo_flutter_sdk_community already exists.
+          Package has 1 warning."
+          if [[ $status == 65 && -n $version && "$diagnostics" == "$expected" ]]; then
+            echo "Only the current version was already published."
+          else
+            echo "::error::Package dry run failed (exit $status). Run dart pub publish --dry-run locally for details."
+            exit "$status"
+          fi
       - run: dart test --coverage=coverage
       - run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
       - run: test -s coverage/lcov.info
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dart-lcov
           path: coverage/lcov.info
@@ -32,7 +65,7 @@ jobs:
   minimum-sdk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: '3.0.0'
