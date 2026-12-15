@@ -6,16 +6,22 @@ This community SDK is written in pure Dart. English and Chinese contributions ar
 
 ## Local checks · 本地检查
 
-Install [stable Dart](https://dart.dev/get-dart), fork this repository, clone your fork and create a branch from the latest upstream `main`. Run these commands at the repository root. Dependency installation may need network access. The remaining checks work offline without an API key.
+Install [stable Dart](https://dart.dev/get-dart), fork this repository, clone your fork and create a branch from the latest upstream `main`. Run these commands at the repository root. Dependency installation and the packaging dry run may need network access. No API key is needed.
 
-安装 [Dart 稳定版](https://dart.dev/get-dart)，在 GitHub 上 fork 本仓库，克隆自己的副本，从上游最新的 `main` 创建分支。在仓库根目录运行以下命令。安装依赖可能需要联网，之后的检查可离线执行，无需 API 密钥。
+安装 [Dart 稳定版](https://dart.dev/get-dart)，在 GitHub 上 fork 本仓库，克隆自己的副本，从上游最新的 `main` 创建分支。在仓库根目录运行以下命令。安装依赖和发布预检可能需要联网，全程无需 API 密钥。
 
 ```sh
 dart pub get
 dart analyze --fatal-infos
 dart tool/check_imports.dart
-dart test
+dart test -r expanded
+dart tool/check_consumer.dart
+dart pub publish --dry-run
 ```
+
+The consumer check uses the cache populated by `dart pub get`. It creates a temporary package, runs `dart pub get --offline`, exercises the public API with mock HTTP responses and compiles a web entry point with `dart compile js`. To check an unpacked SDK instead, run `dart tool/check_consumer.dart ./unpacked-sdk` with the directory containing its `pubspec.yaml`. The dry run checks packaging without uploading anything.
+
+使用方检查会利用 `dart pub get` 填充的缓存，在临时项目中运行 `dart pub get --offline`，用模拟 HTTP 响应测试公开 API，再用 `dart compile js` 编译 Web 入口。要检查已解压的 SDK，请运行 `dart tool/check_consumer.dart ./unpacked-sdk`，指定包含其 `pubspec.yaml` 的目录。发布预检只检查打包结果，不会上传文件。
 
 **Optional paid checks.** Only run `dart tool/live_check.dart` if you intend to send synthetic requests and incur potential charges. Set `MIMO_API_KEY` and a trusted HTTPS origin in `MIMO_BASE_URL` privately in your local environment. Never share their values. Offline tests are sufficient for a contribution.
 
