@@ -1,0 +1,37 @@
+name: Bug report · 缺陷报告
+description: Report a reproducible SDK problem. 提交可复现的 SDK 问题。
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples only. No credentials, private payloads, audio, transcripts or raw logs.
+        仅使用模拟示例，勿提交凭据、私密请求或响应、音频、转写文本及原始日志。
+        [Report vulnerabilities privately · 私密报告漏洞](https://github.com/nervouna/mimo_flutter_sdk_community/security/advisories/new)
+  - type: input
+    id: environment
+    attributes:
+      label: SDK version, Dart or Flutter version, OS · SDK 版本、Dart 或 Flutter 版本、系统
+      placeholder: mimo_flutter_sdk_community 0.4.0, Dart 3.0.0, Linux
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps and minimal example · 复现步骤和最小示例
+      description: Include the method and model if relevant. 按需注明方法和模型。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior · 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual behavior · 实际行为
+      description: Summarize the result and error type or HTTP status. 概述结果，附错误类型或 HTTP 状态码。
+    validations:
+      required: true
