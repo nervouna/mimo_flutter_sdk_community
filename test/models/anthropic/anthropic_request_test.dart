@@ -15,7 +15,7 @@ void main() {
 
     test('userBlocks factory', () {
       final blocks = [
-        AnthropicTextContent('describe this'),
+        const AnthropicTextContent('describe this'),
         const AnthropicImageContent(
           type: 'base64',
           mediaType: 'image/png',
@@ -37,7 +37,7 @@ void main() {
     test('assistantBlocks factory', () {
       final blocks = [
         const AnthropicThinkingContent(thinking: 't', signature: 's'),
-        AnthropicTextContent('answer'),
+        const AnthropicTextContent('answer'),
       ];
       final msg = AnthropicMessage.assistantBlocks(blocks);
       expect(msg.role, 'assistant');
@@ -118,7 +118,7 @@ void main() {
         model: 'claude-3',
         maxTokens: 1024,
         messages: [AnthropicMessage.user('hi')],
-        system: [AnthropicTextContent('System prompt')],
+        system: [const AnthropicTextContent('System prompt')],
       );
       final json = req.toJson();
       expect(json['system'], isA<List>());

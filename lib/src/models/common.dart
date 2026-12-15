@@ -6,18 +6,19 @@ enum MimoApiFormat {
 
 /// Supported model identifiers.
 enum MimoModel {
-  @Deprecated('Use MimoModel.mimoV25Pro instead.')
+  @Deprecated('Use MimoModel.mimoV26Pro instead.')
   mimoV2Pro('mimo-v2-pro'),
-  @Deprecated('Use MimoModel.mimoV25 instead.')
+  @Deprecated('Use MimoModel.mimoV26Flash instead.')
   mimoV2Omni('mimo-v2-omni'),
-  @Deprecated('Use MimoModel.mimoV25 instead.')
+  @Deprecated('Use MimoModel.mimoV26Flash instead.')
   mimoV2Flash('mimo-v2-flash'),
   @Deprecated('Use MimoModel.mimoV25Tts instead.')
   mimoV2Tts('mimo-v2-tts'),
 
-  mimoV25Pro('mimo-v2.5-pro'),
-  mimoV25('mimo-v2.5'),
-  mimoV25Tts('mimo-v2.5-tts');
+  mimoV26Pro('mimo-v2.6-pro'),
+  mimoV26Flash('mimo-v2.6-flash'),
+  mimoV25Tts('mimo-v2.5-tts'),
+  mimoV26ProUltraSpeed('mimo-v2.6-pro-ultraspeed');
 
   const MimoModel(this.id);
   final String id;

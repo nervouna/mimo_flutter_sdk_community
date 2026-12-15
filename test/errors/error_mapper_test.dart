@@ -36,7 +36,7 @@ void main() {
       final ex = ErrorMapper.fromResponse(response);
       expect(ex, isA<MimoRateLimitException>());
       final rateLimit = ex as MimoRateLimitException;
-      expect(rateLimit.retryAfter, Duration(seconds: 30));
+      expect(rateLimit.retryAfter, const Duration(seconds: 30));
     });
 
     test('429 without retry-after header', () {

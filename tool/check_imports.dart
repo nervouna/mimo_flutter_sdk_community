@@ -1,6 +1,6 @@
-import 'dart:io';
+// ignore_for_file: avoid_print
 
-const _pkg = 'package:mimo_flutter_sdk_community/src/';
+import 'dart:io';
 
 /// Denied cross-module imports.
 /// Key = source module, Value = set of modules it must NOT import.

@@ -32,14 +32,14 @@ void main() {
     });
 
     test('multiple data lines joined by newline', () async {
-      final input = 'data: line1\ndata: line2\n\n';
+      const input = 'data: line1\ndata: line2\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].data, 'line1\nline2');
     });
 
     test('event type from event: line', () async {
-      final input = 'event: message_start\ndata: {"type":"start"}\n\n';
+      const input = 'event: message_start\ndata: {"type":"start"}\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].eventType, 'message_start');
@@ -47,7 +47,7 @@ void main() {
     });
 
     test('multiple events', () async {
-      final input = 'data: first\n\nevent: test\ndata: second\n\n';
+      const input = 'data: first\n\nevent: test\ndata: second\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(2));
       expect(events[0].data, 'first');
@@ -57,32 +57,32 @@ void main() {
     });
 
     test('comment lines are ignored', () async {
-      final input = ': this is a comment\ndata: real data\n\n';
+      const input = ': this is a comment\ndata: real data\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].data, 'real data');
     });
 
     test('id: and retry: lines are ignored (no data emitted)', () async {
-      final input = 'id: 42\nretry: 5000\n\n';
+      const input = 'id: 42\nretry: 5000\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, isEmpty);
     });
 
     test('empty lines without data are ignored', () async {
-      final input = '\n\ndata: hello\n\n\n';
+      const input = '\n\ndata: hello\n\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].data, 'hello');
     });
 
     test('empty stream produces no events', () async {
-      final events = await SseParser.parse(Stream<List<int>>.empty()).toList();
+      final events = await SseParser.parse(const Stream<List<int>>.empty()).toList();
       expect(events, isEmpty);
     });
 
     test('event type persists until changed', () async {
-      final input = 'event: delta\ndata: a\n\ndata: b\n\n';
+      const input = 'event: delta\ndata: a\n\ndata: b\n\n';
       final events = await SseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(2));
       expect(events[0].eventType, 'delta');
@@ -100,7 +100,7 @@ void main() {
 
   group('OpenAISseParser.parse', () {
     test('parses JSON events', () async {
-      final input = 'data: {"id":"1","choices":[]}\n\n';
+      const input = 'data: {"id":"1","choices":[]}\n\n';
       final events = await OpenAISseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0], isA<Map<String, dynamic>>());
@@ -108,7 +108,7 @@ void main() {
     });
 
     test('filters out [DONE] sentinel', () async {
-      final input = 'data: {"id":"1"}\n\ndata: [DONE]\n\n';
+      const input = 'data: {"id":"1"}\n\ndata: [DONE]\n\n';
       final events = await OpenAISseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0]['id'], '1');
@@ -120,7 +120,7 @@ void main() {
     });
 
     test('multiple JSON events', () async {
-      final input = 'data: {"a":1}\n\ndata: {"b":2}\n\n';
+      const input = 'data: {"a":1}\n\ndata: {"b":2}\n\n';
       final events = await OpenAISseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(2));
       expect(events[0]['a'], 1);
@@ -130,7 +130,7 @@ void main() {
 
   group('AnthropicSseParser.parse', () {
     test('returns AnthropicSseData with eventType and json', () async {
-      final input = 'event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1"}}\n\n';
+      const input = 'event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1"}}\n\n';
       final events = await AnthropicSseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].eventType, 'message_start');
@@ -138,14 +138,14 @@ void main() {
     });
 
     test('filters out events with empty data', () async {
-      final input = 'event: ping\n\nevent: message_start\ndata: {"type":"start"}\n\n';
+      const input = 'event: ping\n\nevent: message_start\ndata: {"type":"start"}\n\n';
       final events = await AnthropicSseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].eventType, 'message_start');
     });
 
     test('multiple events', () async {
-      final input =
+      const input =
           'event: message_start\ndata: {"type":"message_start"}\n\n'
           'event: content_block_delta\ndata: {"type":"content_block_delta"}\n\n';
       final events = await AnthropicSseParser.parse(_byteStream(input)).toList();
@@ -155,7 +155,7 @@ void main() {
     });
 
     test('event without event: line has empty eventType', () async {
-      final input = 'data: {"type":"unknown"}\n\n';
+      const input = 'data: {"type":"unknown"}\n\n';
       final events = await AnthropicSseParser.parse(_byteStream(input)).toList();
       expect(events, hasLength(1));
       expect(events[0].eventType, '');

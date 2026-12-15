@@ -153,7 +153,7 @@ class AnthropicToolResultContent extends AnthropicContent {
 
   final String toolUseId;
 
-  /// String, List<AnthropicContent>, or null.
+  /// String, `List<AnthropicContent>`, or null.
   final dynamic content;
   final bool isError;
 
