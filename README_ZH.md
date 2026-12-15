@@ -15,13 +15,18 @@
 
 ## 安装
 
-在 Dart 项目中运行以下命令。
+在可信后端的 Dart 项目根目录运行以下命令。新建项目时，先运行 `dart create -t console mimo_demo`，再运行 `cd mimo_demo`。
 
 ```sh
 dart pub add mimo_flutter_sdk_community
 ```
 
-以下文本助手已合入 `main`，0.4.0 尚不支持。新版发布前，请在 `main` 源码目录运行 `dart pub get`，再运行仓库示例或在该目录保存下方代码。Flutter 应用可直接访问自己的后端，无需安装此包。
+也可在项目的 `pubspec.yaml` 中添加以下依赖，然后运行 `dart pub get`。
+
+```yaml
+dependencies:
+  mimo_flutter_sdk_community: ^0.5.0
+```
 
 ## 快速上手
 
@@ -128,7 +133,9 @@ await for (final part in client.streamText('Count from one to five.')) {
 
 对完整调用使用 `call.function.parseArguments()`。它接受 `{}`，遇到无效 JSON 或非对象时抛出 `FormatException`。旧版 `parsedArguments` 在失败时返回空映射。执行前请校验工具名、参数结构和用户权限。
 
-流中的 `toolCalls` 也可能只包含部分 JSON。为每个候选项单独创建 `OpenAIToolCallAccumulator`，按到达顺序将 `choice.delta.toolCallDeltas` 中的片段传给 `add`，按工具索引归组。候选项结束后先调用 `finish()`，再解析参数。遇到冲突或缺失字段时应拒绝执行（`StateError`）。
+旧版 `toolCalls` 只保留当前事件中字段齐全的调用，参数仍可能是 JSON 片段。请为每个候选项创建一个 `OpenAIToolCallAccumulator`，按到达顺序将 `choice.delta.toolCallDeltas` 中的每个片段传给 `add`。它按工具索引合并片段，元数据冲突时抛出 `StateError`。
+
+候选项正常结束后调用 `finish()`。缺少必要字段时会抛出 `StateError`。即使字段齐全，也要用 `parseArguments()` 检查 JSON。切勿执行不完整的调用。
 
 ### 语音合成 (TTS)
 
@@ -199,7 +206,31 @@ Future<void> main() async {
 
 通过 `MimoClient(config: config)` 传入 `MimoClientConfig` 可设置 `baseUrl`、`headers` 和超时。用 `MimoClient(config: config, httpClient: transport)` 注入 HTTP 客户端。默认情况下 `dispose()` 会关闭传输客户端。调用方法决定实际请求模式，流式使用 `chatStream` 或 `messagesStream`，单次返回使用 `chat` 或 `messages`。
 
-[迁移计划 #62](https://github.com/nervouna/mimo_flutter_sdk_community/issues/62) 将弃用 `MimoClientConfig.httpClient`、`OpenAIChatRequest.stream` 和 `AnthropicMessagesRequest.stream`，计划在 v1.0.0 移除。#62 合入后，借用共享传输客户端时可向 `MimoClient` 传入 `closeHttpClient: false`，由所有者负责关闭。
+### 从 0.4.0 升级
+
+0.5.0 已弃用 `OpenAIChatRequest.stream` 和 `AnthropicMessagesRequest.stream`。请按上文选择方法。直接调用 `toJson()` 时，两个请求仍会保留显式设置的 `stream` 值，默认均为 `false`。这两个标志和已弃用的 `MimoClientConfig.httpClient` 计划在 1.0.0 移除。
+
+请将 HTTP 客户端直接传给 `MimoClient`。运行 `dart pub add http` 后，可用以下函数借用后端已有的客户端。
+
+```dart
+import 'package:http/http.dart' as http;
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
+
+Future<String> ask(http.Client transport, String key, String prompt) async {
+  final client = MimoClient(
+    config: MimoClientConfig(apiKey: key),
+    httpClient: transport,
+    closeHttpClient: false,
+  );
+  try {
+    return await client.generateText(prompt);
+  } finally {
+    client.dispose();
+  }
+}
+```
+
+所有使用方结束后，由所有者调用 `transport.close()`。SDK 自行创建的客户端始终由 SDK 关闭。
 
 ### 从 0.3.0 升级
 

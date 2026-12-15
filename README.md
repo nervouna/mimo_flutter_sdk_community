@@ -15,13 +15,18 @@ An **unofficial**, community-maintained Dart client for [Xiaomi MiMo](https://pl
 
 ## Installation
 
-In a Dart project, run the following command.
+Run this command in your backend Dart project root. For a new project, first run `dart create -t console mimo_demo` and then `cd mimo_demo`.
 
 ```sh
 dart pub add mimo_flutter_sdk_community
 ```
 
-The text helpers below are on `main` and unavailable in 0.4.0. Until the next release, run `dart pub get` in a checkout of `main` and use the repository examples or save the snippet there. Flutter apps can call your backend without installing this package.
+Alternatively, add this dependency to your project’s `pubspec.yaml` and run `dart pub get`.
+
+```yaml
+dependencies:
+  mimo_flutter_sdk_community: ^0.5.0
+```
 
 ## Quick start
 
@@ -128,7 +133,9 @@ For an `OpenAIChatRequest` with history, read nullable `response.text` from `cli
 
 Use `call.function.parseArguments()` on a complete call. It accepts `{}` and throws `FormatException` for invalid JSON or a non-object. The legacy `parsedArguments` returns an empty map on failure. Validate the tool name, schema and user permissions before executing anything.
 
-In a stream, even `toolCalls` can carry incomplete JSON. Keep one `OpenAIToolCallAccumulator` per choice. Feed `choice.delta.toolCallDeltas` to `add` in arrival order. It groups fragments by tool index. After the choice ends, call `finish()` before parsing. Reject conflicting or incomplete calls (`StateError`).
+The legacy `toolCalls` view includes only entries with all fields in the current event. Their arguments can still be JSON fragments. Keep one `OpenAIToolCallAccumulator` per choice and pass each entry in `choice.delta.toolCallDeltas` to `add` in arrival order. It groups fragments by tool index and throws `StateError` on conflicting metadata.
+
+Call `finish()` after the choice ends normally. It throws `StateError` for missing fields. Even when all fields are present, use `parseArguments()` to validate the JSON. Never execute an incomplete call.
 
 ### Text-to-speech (TTS)
 
@@ -199,7 +206,31 @@ Future<void> main() async {
 
 For custom `baseUrl`, `headers` or timeouts, pass `MimoClientConfig` to `MimoClient(config: config)`. Inject HTTP clients via `MimoClient(config: config, httpClient: transport)`. Disposal closes the transport by default. Choose `chatStream` or `messagesStream` for streaming and `chat` or `messages` for a single result. The method controls the wire mode.
 
-[Migration plan #62](https://github.com/nervouna/mimo_flutter_sdk_community/issues/62) will deprecate `MimoClientConfig.httpClient`, `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream` ahead of planned removal in v1.0.0. Once #62 lands, pass `closeHttpClient: false` to `MimoClient` for a borrowed transport and have its owner close it.
+### Upgrading from 0.4.0
+
+Version 0.5.0 deprecates `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream`. Choose the method as described above. Direct calls to `toJson()` still serialize the supplied `stream` value, defaulting to `false` for both requests. Both flags and the deprecated `MimoClientConfig.httpClient` are scheduled for removal in 1.0.0.
+
+Pass the HTTP client directly to `MimoClient`. Run `dart pub add http` to use this helper with an existing backend transport.
+
+```dart
+import 'package:http/http.dart' as http;
+import 'package:mimo_flutter_sdk_community/mimo_flutter_sdk_community.dart';
+
+Future<String> ask(http.Client transport, String key, String prompt) async {
+  final client = MimoClient(
+    config: MimoClientConfig(apiKey: key),
+    httpClient: transport,
+    closeHttpClient: false,
+  );
+  try {
+    return await client.generateText(prompt);
+  } finally {
+    client.dispose();
+  }
+}
+```
+
+The owner must call `transport.close()` after all users finish. The SDK always closes transports it creates.
 
 ### Upgrading from 0.3.0
 

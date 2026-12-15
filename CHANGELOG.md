@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- Start with `MimoClient.withApiKey` and use `generateText` or `streamText`
+  for plain text from choice 0. Both default to `mimo-v2.6-flash`. For chat
+  with history, use `OpenAIChatResponse.text` or `chatStream(request).textDeltas()`.
+- Pass a nonblank string `modelId` to `tts()` to override the model enum.
+- Observe attempts, HTTP status, retries and timeouts without payloads via
+  `MimoClientConfig.onDiagnostic`. Inspect `MimoNetworkException.phase` for
+  timeouts and `MimoException` for `requestId`, `errorCode`, `retryAfter`
+  and `isRetryable`.
+- Both guides now include a backend quick start and separate examples by
+  task so you can choose which requests to run.
+
+### Fixed
+
+- Opt-in retries honor `Retry-After` seconds and HTTP dates up to 60 seconds.
+  Longer waits surface the error immediately. Retries remain off by default.
+- Chat, Messages and Responses now report malformed JSON and SSE replies as
+  `MimoInvalidResponseException` and provider errors in successful responses
+  as `MimoApiException`. Update handlers that relied on raw decoding errors.
+  Speech errors redact sensitive data.
+- OpenAI streams preserve partial tool calls in `OpenAIDelta.toolCallDeltas`.
+  The legacy `toolCalls` view skips entries with missing fields and can still
+  contain truncated JSON. Use one `OpenAIToolCallAccumulator` per choice,
+  add fragments in order and call `finish()` after the choice ends. Then use
+  `parseArguments()` to reject invalid or non-object JSON. The legacy
+  `parsedArguments` still returns an empty map on failure.
+
+### Migration
+
+- Move deprecated `MimoClientConfig.httpClient` to the `MimoClient` constructor.
+  Disposal still closes injected clients by default. Set `closeHttpClient: false`
+  to borrow a shared transport and let its owner close it.
+- Replace deprecated `OpenAIChatRequest.stream` and `AnthropicMessagesRequest.stream`
+  with method selection (`chat`/`chatStream`, `messages`/`messagesStream`).
+  Both request types still serialize `stream` as `false` by default.
+  Removal of both flags and config-based injection is planned for 1.0.0.
+- Dart 3.0.0 remains the minimum supported SDK.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
