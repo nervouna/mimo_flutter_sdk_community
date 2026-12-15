@@ -21,6 +21,22 @@ class OpenAIChatResponse {
   final OpenAIUsage? usage;
   final OpenAIResponseAudio? audio;
 
+  /// Plain text from choice index zero, or null if the choice is missing
+  /// or its content is not a nonempty string.
+  ///
+  /// ```dart
+  /// final response = await client.chat(request);
+  /// final String? answer = response.text;
+  /// ```
+  String? get text {
+    for (final choice in choices) {
+      if (choice.index != 0) continue;
+      final content = choice.message.content;
+      return content is String && content.isNotEmpty ? content : null;
+    }
+    return null;
+  }
+
   factory OpenAIChatResponse.fromJson(Map<String, dynamic> json) {
     return OpenAIChatResponse(
       id: JsonExtractor.string(json, 'id'),
