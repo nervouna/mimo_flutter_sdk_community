@@ -11,6 +11,8 @@ import 'package:mimo_flutter_sdk_community/src/services/openai_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
+import '../support/post_fixture.dart';
+
 class MockClient extends Mock implements http.Client {}
 
 class MockStreamedResponse extends Mock implements http.StreamedResponse {}
@@ -31,6 +33,7 @@ void main() {
 
   setUp(() {
     mockClient = MockClient();
+    forwardSendToPostFixture(mockClient);
     service = OpenAIService(config: config, client: mockClient);
   });
 
