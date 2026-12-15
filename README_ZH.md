@@ -273,9 +273,15 @@ Future<void> main() async {
 
 ### 从 0.4.0 升级
 
-0.5.0 已弃用 `OpenAIChatRequest.stream` 和 `AnthropicMessagesRequest.stream`。请按上文选择方法。直接调用 `toJson()` 时，两个请求仍会保留显式设置的 `stream` 值，默认均为 `false`。这两个标志和已弃用的 `MimoClientConfig.httpClient` 计划在 1.0.0 移除。
+**已发布的 0.5.0 至 0.8.0 版本**已将 `OpenAIChatRequest.stream`、`AnthropicMessagesRequest.stream` 和 `MimoClientConfig.httpClient` 标记为弃用，但仍接受对应的构造参数。直接调用 `toJson()` 时会保留传入的 `stream` 值，默认值为 `false`。SDK 实际发送的 `stream` 值始终由调用的方法决定。只有在未向 `MimoClient` 直接传入 HTTP 客户端时，SDK 才会使用配置中的客户端。
 
-请将 HTTP 客户端直接传给 `MimoClient`。运行 `dart pub add http` 后，可用以下函数借用后端已有的客户端。
+**本分支的 v1 API** 已移除上述三个字段及其对应的构造参数。使用 OpenAI 时，调用 `chat` 获取单次响应，调用 `chatStream` 获取流式响应。使用 Anthropic 时，对应的方法是 `messages` 和 `messagesStream`。这两种请求每次调用 `toJson()` 都会返回一个新的 Map，其中 `stream` 为 `false`。如果需要手动构建流式 HTTP 请求，请在返回的 Map 中修改该值。
+
+```dart
+final body = request.toJson()..['stream'] = true;
+```
+
+通过 `MimoClient(config: config, httpClient: transport)` 注入 HTTP 客户端。默认情况下，`dispose()` 只会关闭注入的客户端一次。若要让共享客户端保持打开状态，请设置 `closeHttpClient: false`。运行 `dart pub add http` 后，可用以下函数借用后端已有的客户端。
 
 ```dart
 import 'package:http/http.dart' as http;
