@@ -86,6 +86,7 @@ class OpenAIDelta {
     this.content,
     this.reasoningContent,
     this.toolCalls,
+    this.toolCallDeltas,
     this.audio,
   });
 
@@ -95,23 +96,48 @@ class OpenAIDelta {
   /// Thinking mode: chain-of-thought token.
   final String? reasoningContent;
 
+  /// Legacy view of entries with all call fields in this event. Even when
+  /// present, the arguments string can be a fragment of a longer JSON value.
   final List<OpenAIToolCall>? toolCalls;
+
+  /// All streamed entries, including complete calls, in wire order.
+  /// Feed these to one [OpenAIToolCallAccumulator] per choice index.
+  final List<OpenAIToolCallDelta>? toolCallDeltas;
 
   /// TTS audio delta.
   final OpenAIDeltaAudio? audio;
 
   factory OpenAIDelta.fromJson(Map<String, dynamic> json) {
     List<OpenAIToolCall>? toolCalls;
-    if (json['tool_calls'] != null) {
-      toolCalls = (json['tool_calls'] as List)
-          .map((e) => OpenAIToolCall.fromJson(e as Map<String, dynamic>))
-          .toList();
+    List<OpenAIToolCallDelta>? toolCallDeltas;
+    final entries = json['tool_calls'];
+    if (entries != null) {
+      if (entries is! List) {
+        throw const FormatException('Expected an array for tool_calls.');
+      }
+      toolCalls = [];
+      toolCallDeltas = [];
+      for (var i = 0; i < entries.length; i++) {
+        final entry = entries[i];
+        if (entry is! Map<String, dynamic>) {
+          throw const FormatException('Expected a tool call object.');
+        }
+        final part = OpenAIToolCallDelta.fromJson(entry, position: i);
+        toolCallDeltas.add(part);
+        if (part.id != null &&
+            part.type != null &&
+            part.name != null &&
+            part.arguments != null) {
+          toolCalls.add(OpenAIToolCall.fromJson(entry));
+        }
+      }
     }
     return OpenAIDelta(
       role: json['role'] as String?,
       content: json['content'] as String?,
       reasoningContent: json['reasoning_content'] as String?,
       toolCalls: toolCalls,
+      toolCallDeltas: toolCallDeltas,
       audio: json['audio'] != null
           ? OpenAIDeltaAudio.fromJson(
               json['audio'] as Map<String, dynamic>)
