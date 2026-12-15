@@ -1,10 +1,11 @@
 name: mimo_flutter_sdk_community
 description: >-
-  Pure Dart client for the Xiaomi MIMO large language model API.
-  Supports OpenAI-compatible and Anthropic-compatible endpoints,
-  the Responses API, streaming, tools, multimodal inputs, TTS, ASR, and thinking mode.
+  Unofficial Dart client for Xiaomi MiMo with chat, Responses, streaming,
+  tools, multimodal input, speech synthesis and speech recognition.
 version: 0.4.0
 repository: https://github.com/nervouna/mimo_flutter_sdk_community
+issue_tracker: https://github.com/nervouna/mimo_flutter_sdk_community/issues
+changelog: https://github.com/nervouna/mimo_flutter_sdk_community/blob/main/CHANGELOG.md
 
 topics:
   - api-client
