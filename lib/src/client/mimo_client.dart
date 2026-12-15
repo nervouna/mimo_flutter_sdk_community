@@ -46,12 +46,11 @@ part 'tool_execution.dart';
 /// client.dispose();
 /// ```
 class MimoClient {
-  /// Uses [httpClient] in preference to any transport supplied in [config].
+  /// Reuses [httpClient] across all services or creates a client if omitted.
   ///
-  /// By default [dispose] closes the selected transport. Set [closeHttpClient]
-  /// to false for a shared transport supplied at either injection site. Its
-  /// owner must close it after all users finish. A transport created by the
-  /// SDK is always closed on disposal.
+  /// By default [dispose] closes the injected transport. Set [closeHttpClient]
+  /// to false for a shared transport and close it after all users finish.
+  /// The SDK always closes a transport it creates.
   ///
   /// ```dart
   /// final client = MimoClient(

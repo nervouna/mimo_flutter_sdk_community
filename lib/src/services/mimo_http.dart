@@ -19,11 +19,10 @@ class MimoHttp {
     if (config.maxRetries < 0) {
       throw ArgumentError.value(config.maxRetries, 'maxRetries');
     }
-    final injected = client ?? config.httpClient;
     return MimoHttp._(
       config,
-      injected ?? http.Client(),
-      injected == null || closeHttpClient,
+      client ?? http.Client(),
+      client == null || closeHttpClient,
     );
   }
 

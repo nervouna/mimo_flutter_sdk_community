@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:http/http.dart' as http;
-
 import '../errors/mimo_exception.dart';
 import '../models/common.dart';
 
@@ -47,8 +45,6 @@ class MimoClientConfig {
     this.receiveTimeout = const Duration(seconds: 120),
     this.maxRetries = 0,
     this.headers = const {},
-    @Deprecated('Pass httpClient directly to MimoClient instead.')
-    this.httpClient,
     this.onDiagnostic,
   });
 
@@ -81,10 +77,6 @@ class MimoClientConfig {
 
   /// Additional headers to include in every request.
   final Map<String, String> headers;
-
-  /// Legacy fallback when no HTTP client is passed to `MimoClient`.
-  @Deprecated('Pass httpClient directly to MimoClient instead.')
-  final http.Client? httpClient;
 
   /// Build the base headers for a given API format.
   Map<String, String> buildHeaders({MimoApiFormat? format}) {
