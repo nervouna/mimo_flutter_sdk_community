@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-16
+
+### Added
+
+- Added `MimoModel.latest` (Flash), `latestFlash`, `latestPro`, `latestProUltraSpeed`, `latestTts` and `latestAsr` as constant aliases. Their targets may change when you upgrade the SDK. Existing enum values, model IDs and client defaults are unchanged.
+
 ## [1.0.0] - 2026-12-15
 
 ### Stable API

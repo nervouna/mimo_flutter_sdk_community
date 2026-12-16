@@ -25,7 +25,7 @@ dart pub add mimo_flutter_sdk_community
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^1.0.0
+  mimo_flutter_sdk_community: ^1.1.0
 ```
 
 没有密钥也可以直接体验 [Flutter 离线示例](#flutter-集成)。
@@ -48,7 +48,10 @@ Future<void> main() async {
 
   final client = MimoClient.withApiKey(key);
   try {
-    stdout.writeln(await client.generateText('Say hello in two words.'));
+    stdout.writeln(await client.generateText(
+      'Say hello in two words.',
+      model: MimoModel.latest.id,
+    ));
   } on MimoException catch (error) {
     stderr.writeln('MiMo request failed (HTTP ${error.statusCode ?? "unknown"}).');
     exitCode = 1;
@@ -61,7 +64,7 @@ Future<void> main() async {
 }
 ```
 
-`generateText` 通过 OpenAI 对话接口默认使用 `mimo-v2.6-flash`。传入 `model: MimoModel.mimoV26Pro.id` 或其他非空白字符串 ID 即可切换。两个文本助手都接受 `system`、`temperature` 和 `maxCompletionTokens`。提示词或模型 ID 为空白时在本地报错。
+`generateText` 通过 OpenAI 对话接口默认使用 `mimo-v2.6-flash`。传入 `model: MimoModel.latestPro.id` 或其他非空白字符串 ID 即可切换。两个文本助手都接受 `system`、`temperature` 和 `maxCompletionTokens`。提示词或模型 ID 为空白时在本地报错。
 
 ## 稳定 API
 
@@ -111,13 +114,15 @@ Future<void> main() async {
 
 ## 支持的模型
 
-| 枚举值 | 模型 ID | 说明 |
-|--------|---------|------|
-| `MimoModel.mimoV26Pro` | `mimo-v2.6-pro` | 推理 |
-| `MimoModel.mimoV26Flash` | `mimo-v2.6-flash` | Flash 对话 |
-| `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed 对话 |
-| `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | 语音合成 |
-| `MimoModel.mimoV25Asr` | `mimo-v2.5-asr` | 语音识别 |
+`MimoModel.latest` 是 `MimoModel.latestFlash` 的别名。下表中的别名都是当前 SDK 版本推荐的模型常量，无需联网查询。升级 SDK 可能改变别名指向，请查看变更日志。要固定模型，请传入版本化的 ID（如 `MimoModel.mimoV26Pro.id`）或具体的模型 ID 字符串。
+
+| 版本化枚举值 | MimoModel 别名 | 模型 ID | 说明 |
+|---|---|---|---|
+| `MimoModel.mimoV26Pro` | `latestPro` | `mimo-v2.6-pro` | 推理 |
+| `MimoModel.mimoV26Flash` | `latestFlash` | `mimo-v2.6-flash` | Flash 对话 |
+| `MimoModel.mimoV26ProUltraSpeed` | `latestProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed 对话 |
+| `MimoModel.mimoV25Tts` | `latestTts` | `mimo-v2.5-tts` | 语音合成 |
+| `MimoModel.mimoV25Asr` | `latestAsr` | `mimo-v2.5-asr` | 语音识别 |
 
 从 0.2.0 升级时，请在穷举式 switch 中补上 `MimoModel.mimoV25Asr`。已有语音合成调用的默认行为保持不变。
 

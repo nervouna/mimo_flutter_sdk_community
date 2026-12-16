@@ -42,6 +42,26 @@ void main() {
       expect(MimoModel.mimoV25Asr.id, 'mimo-v2.5-asr');
     });
 
+    test('latest aliases are constants for existing enum values', () {
+      const aliases = [
+        MimoModel.latest,
+        MimoModel.latestFlash,
+        MimoModel.latestPro,
+        MimoModel.latestProUltraSpeed,
+        MimoModel.latestTts,
+        MimoModel.latestAsr,
+      ];
+      expect(aliases, [
+        MimoModel.mimoV26Flash,
+        MimoModel.mimoV26Flash,
+        MimoModel.mimoV26Pro,
+        MimoModel.mimoV26ProUltraSpeed,
+        MimoModel.mimoV25Tts,
+        MimoModel.mimoV25Asr,
+      ]);
+      expect(MimoModel.values, hasLength(9));
+    });
+
     test('model IDs are unique', () {
       final ids = MimoModel.values.map((model) => model.id);
       expect(ids.toSet(), hasLength(MimoModel.values.length));

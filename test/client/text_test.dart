@@ -44,6 +44,17 @@ void main() {
     expect(() => MimoClient.withApiKey(' \t'), throwsArgumentError);
   });
 
+  test('latestPro sends the concrete model ID', () async {
+    response = http.Response(
+        jsonEncode({
+          ...metadata,
+          'choices': [choice(0, 'Hello')],
+        }),
+        200);
+    await client.generateText('Hi', model: MimoModel.latestPro.id);
+    expect(bodies.single['model'], 'mimo-v2.6-pro');
+  });
+
   for (final stream in [false, true]) {
     for (final custom in [false, true]) {
       test('text payload stream=$stream custom=$custom selects index 0',

@@ -8,7 +8,7 @@ Future<void> main([List<String> args = const []]) => runExample((client) async {
       const prompt = 'Count from one to five.';
       if (args.contains('--collect')) {
         final request = OpenAIChatRequest(
-          model: MimoModel.mimoV26Flash.id,
+          model: MimoModel.latestFlash.id,
           messages: [OpenAIMessage.user(prompt)],
         );
         // Consume once through the final usage event, if present.

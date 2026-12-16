@@ -7,7 +7,7 @@ import 'src/run.dart';
 Future<void> main() => runExample((client) async {
       final response = await client.chat(
         OpenAIChatRequest(
-          model: MimoModel.mimoV26Pro.id,
+          model: MimoModel.latestPro.id,
           messages: [
             OpenAIMessage.system('你是一个简洁的助手。'),
             OpenAIMessage.user('用一句话介绍自己'),

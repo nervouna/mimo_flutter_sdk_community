@@ -5,6 +5,9 @@ enum MimoApiFormat {
 }
 
 /// Supported model identifiers.
+///
+/// The `latest` aliases are fixed for each SDK release and may change on
+/// upgrade. Use a versioned value to pin a model ID.
 enum MimoModel {
   @Deprecated('Use MimoModel.mimoV26Pro instead.')
   mimoV2Pro('mimo-v2-pro'),
@@ -23,6 +26,24 @@ enum MimoModel {
 
   const MimoModel(this.id);
   final String id;
+
+  /// The recommended general-purpose model, currently [latestFlash].
+  static const latest = latestFlash;
+
+  /// The recommended Flash model for this SDK release.
+  static const latestFlash = mimoV26Flash;
+
+  /// The recommended Pro model for this SDK release.
+  static const latestPro = mimoV26Pro;
+
+  /// The recommended Pro UltraSpeed model for this SDK release.
+  static const latestProUltraSpeed = mimoV26ProUltraSpeed;
+
+  /// The recommended speech synthesis model for this SDK release.
+  static const latestTts = mimoV25Tts;
+
+  /// The recommended speech recognition model for this SDK release.
+  static const latestAsr = mimoV25Asr;
 }
 
 /// Thinking mode configuration.

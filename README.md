@@ -25,7 +25,7 @@ Alternatively, add this dependency to your project’s `pubspec.yaml` and run `d
 
 ```yaml
 dependencies:
-  mimo_flutter_sdk_community: ^1.0.0
+  mimo_flutter_sdk_community: ^1.1.0
 ```
 
 To try chat without a key, skip to the [offline Flutter demo](#flutter-integration).
@@ -48,7 +48,10 @@ Future<void> main() async {
 
   final client = MimoClient.withApiKey(key);
   try {
-    stdout.writeln(await client.generateText('Say hello in two words.'));
+    stdout.writeln(await client.generateText(
+      'Say hello in two words.',
+      model: MimoModel.latest.id,
+    ));
   } on MimoException catch (error) {
     stderr.writeln('MiMo request failed (HTTP ${error.statusCode ?? "unknown"}).');
     exitCode = 1;
@@ -61,7 +64,7 @@ Future<void> main() async {
 }
 ```
 
-`generateText` uses OpenAI chat with `mimo-v2.6-flash`. Pass `model: MimoModel.mimoV26Pro.id` or another nonblank string ID to override it. Both text helpers accept `system`, `temperature` and `maxCompletionTokens`. Blank prompts and model IDs fail locally.
+`generateText` uses OpenAI chat with `mimo-v2.6-flash`. Pass `model: MimoModel.latestPro.id` or another nonblank string ID to override it. Both text helpers accept `system`, `temperature` and `maxCompletionTokens`. Blank prompts and model IDs fail locally.
 
 ## Stable API
 
@@ -111,13 +114,15 @@ Vision uploads only the PNG you specify. For a deliberately shared remote image,
 
 ## Supported models
 
-| Enum | Model ID | Description |
-|------|----------|-------------|
-| `MimoModel.mimoV26Pro` | `mimo-v2.6-pro` | Reasoning |
-| `MimoModel.mimoV26Flash` | `mimo-v2.6-flash` | Flash chat |
-| `MimoModel.mimoV26ProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed chat |
-| `MimoModel.mimoV25Tts` | `mimo-v2.5-tts` | Speech synthesis |
-| `MimoModel.mimoV25Asr` | `mimo-v2.5-asr` | Speech recognition |
+`MimoModel.latest` is an alias for `MimoModel.latestFlash`. Each alias selects the recommended model for the installed SDK version without a network lookup. Check the changelog when upgrading because targets may change. To pin a model, pass a versioned ID such as `MimoModel.mimoV26Pro.id` or a specific model ID string.
+
+| Versioned enum value | MimoModel alias | Model ID | Description |
+|---|---|---|---|
+| `MimoModel.mimoV26Pro` | `latestPro` | `mimo-v2.6-pro` | Reasoning |
+| `MimoModel.mimoV26Flash` | `latestFlash` | `mimo-v2.6-flash` | Flash chat |
+| `MimoModel.mimoV26ProUltraSpeed` | `latestProUltraSpeed` | `mimo-v2.6-pro-ultraspeed` | Pro UltraSpeed chat |
+| `MimoModel.mimoV25Tts` | `latestTts` | `mimo-v2.5-tts` | Speech synthesis |
+| `MimoModel.mimoV25Asr` | `latestAsr` | `mimo-v2.5-asr` | Speech recognition |
 
 Upgrading from 0.2.0? Add `MimoModel.mimoV25Asr` to exhaustive switches. Existing TTS calls keep their defaults.
 
