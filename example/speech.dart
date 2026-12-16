@@ -7,6 +7,7 @@ import 'src/run.dart';
 /// Add --transcribe for a second billable request using the generated WAV.
 Future<void> main([List<String> args = const []]) => runExample((client) async {
       final bytes = await client.tts(
+        model: MimoModel.latestTts,
         input: '你好，世界。',
         instructions: '请用普通话清晰地朗读。',
         voiceId: 'mimo_default',
